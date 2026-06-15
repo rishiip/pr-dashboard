@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Pull Requests Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.34.0/dist/tabler-icons.min.css"/>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%238250df'/><circle cx='20' cy='16' r='5' fill='white'/><circle cx='44' cy='16' r='5' fill='white'/><circle cx='32' cy='50' r='5' fill='white'/><path d='M20 21 C20 36 32 36 32 45' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M44 21 C44 36 32 36 32 45' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --radius: 8px; --radius-lg: 12px; }
+
+[data-theme="dark"] {
+  --bg:#0d1117; --bg2:#161b22; --bg3:#21262d;
+  --border:#30363d; --border2:#21262d;
+  --text:#e6edf3; --text2:#8b949e; --text3:#6e7681;
+  --amber:#f0a500; --amber-bg:rgba(240,165,0,.10); --amber-border:rgba(240,165,0,.35);
+  --red:#f85149; --red-bg:rgba(248,81,73,.10); --red-border:rgba(248,81,73,.35);
+  --green:#3fb950; --green-bg:rgba(63,185,80,.10); --green-border:rgba(63,185,80,.35);
+  --blue:#58a6ff; --blue-bg:rgba(88,166,255,.10); --blue-border:rgba(88,166,255,.35);
+  --shadow:0 4px 24px rgba(0,0,0,.4);
+}
+/* Light — Stripe / Tailwind UI */
+[data-theme="light"] {
+  --bg:#f8fafc; --bg2:#ffffff; --bg3:#f1f5f9;
+  --border:#e2e8f0; --border2:#f1f5f9;
+  --text:#0f172a; --text2:#475569; --text3:#94a3b8;
+  --amber:#ea580c; --amber-bg:rgba(234,88,12,.07); --amber-border:rgba(234,88,12,.25);
+  --red:#e11d48; --red-bg:rgba(225,29,72,.07); --red-border:rgba(225,29,72,.25);
+  --green:#16a34a; --green-bg:rgba(22,163,74,.07); --green-border:rgba(22,163,74,.25);
+  --blue:#0284c7; --blue-bg:rgba(2,132,199,.07); --blue-border:rgba(2,132,199,.25);
+  --shadow:0 1px 3px rgba(15,23,42,.08), 0 1px 2px rgba(15,23,42,.06);
+}
+
+body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; font-size:14px; line-height:1.5; transition:background .2s,color .2s; display:flex; flex-direction:column; height:100vh; overflow:hidden; }
+
+/* ── TOPBAR ── */
+.topbar { background:var(--bg2); border-bottom:1px solid var(--border); padding:0 20px; height:54px; display:flex; align-items:center; gap:12px; flex-shrink:0; z-index:100; box-shadow:var(--shadow); }
+.page-title { font-size:15px; font-weight:600; color:var(--text); white-space:nowrap; flex-shrink:0; }
+.topbar-div { width:1px; height:20px; background:var(--border); flex-shrink:0; }
+.topbar-right { margin-left:auto; display:flex; align-items:center; gap:8px; }
+
+/* ── GENERIC DROPDOWN ── */
+.dd-wrap { position:relative; }
+.dd-btn {
+  display:flex; align-items:center; gap:7px;
+  padding:6px 10px; background:var(--bg3); border:1px solid var(--border);
+  border-radius:var(--radius); cursor:pointer; font-size:13px; color:var(--text2);
+  font-family:'Inter',sans-serif; transition:border-color .15s; white-space:nowrap;
+  min-width:0;
+}
+.dd-btn:hover, .dd-btn.open { border-color:var(--amber); }
+.dd-btn .chev { font-size:13px; color:var(--text3); transition:transform .15s; flex-shrink:0; }
+.dd-btn.open .chev { transform:rotate(180deg); }
+.dd-btn .av-sm { width:22px; height:22px; border-radius:50%; overflow:hidden; flex-shrink:0; background:var(--bg2); display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:600; color:var(--text2); border:1px solid var(--border); }
+.dd-btn .av-sm img { width:100%; height:100%; object-fit:cover; }
+.dd-btn-label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; max-width:160px; }
+.dd-btn-label.filled { color:var(--text); font-weight:500; }
+
+/* centered modal overlay for dropdowns — retired, panels now inline */
+.dd-panel {
+  background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-lg);
+  box-shadow:var(--shadow); width:480px; max-width:94vw; overflow:hidden;
+  animation:ddIn .15s ease;
+}
+@keyframes ddIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:none} }
+.dd-panel-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 16px 10px; border-bottom:1px solid var(--border2);
+}
+.dd-panel-title { font-size:14px; font-weight:600; color:var(--text); display:flex; align-items:center; gap:8px; }
+.dd-panel-close { width:28px; height:28px; border-radius:var(--radius); border:1px solid var(--border); background:var(--bg3); cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--text3); font-size:15px; }
+.dd-panel-close:hover { color:var(--red); border-color:var(--red-border); }
+.dd-search { padding:10px 12px 8px; border-bottom:1px solid var(--border2); }
+.dd-search input { width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:var(--radius); padding:8px 12px; font-size:14px; color:var(--text); font-family:'Inter',sans-serif; outline:none; }
+.dd-search input::placeholder { color:var(--text3); }
+.dd-search input:focus { border-color:var(--amber); }
+.dd-list { max-height:340px; overflow-y:auto; padding:6px; }
+.dd-list::-webkit-scrollbar { width:4px; }
+.dd-list::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+
+/* engineer options */
+.eng-opt {
+  display:flex; align-items:center; gap:12px; padding:10px 12px;
+  border-radius:var(--radius); cursor:pointer; transition:background .1s;
+}
+.eng-opt:hover { background:var(--bg3); }
+.eng-opt.selected { background:var(--amber-bg); }
+.eng-opt .av { width:36px; height:36px; border-radius:50%; overflow:hidden; flex-shrink:0; background:var(--bg3); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; color:var(--text2); }
+.eng-opt .av img { width:100%; height:100%; object-fit:cover; }
+.eng-opt-info { flex:1; min-width:0; }
+.eng-opt-name { font-size:14px; font-weight:500; color:var(--text); }
+.eng-opt.selected .eng-opt-name { color:var(--amber); }
+.eng-opt-handle { font-size:12px; color:var(--text3); font-family:'JetBrains Mono',monospace; margin-top:1px; }
+.eng-opt-del { padding:5px; color:var(--text3); cursor:pointer; border-radius:4px; font-size:14px; line-height:1; }
+.eng-opt-del:hover { color:var(--red); background:var(--red-bg); }
+.eng-opt.kb-focus { background:var(--bg3); outline:1px solid var(--amber); outline-offset:-1px; }
+.repo-opt.kb-focus { background:var(--bg3); outline:1px solid var(--amber); outline-offset:-1px; color:var(--text); }
+.pr-card.pr-kb-focus { outline:2px solid var(--amber); outline-offset:1px; }
+.sc-row { display:flex; align-items:center; gap:10px; padding:4px 0; }
+.sc-key { font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--bg3); border:1px solid var(--border); border-radius:4px; padding:2px 7px; color:var(--text2); white-space:nowrap; flex-shrink:0; }
+.sc-desc { font-size:12px; color:var(--text2); font-family:'Inter',sans-serif; }
+#shortcuts-panel.open { display:block !important; }
+
+/* add engineer row */
+.dd-add-row { padding:10px 12px 12px; border-top:1px solid var(--border2); display:flex; gap:8px; }
+.dd-add-row input { flex:1; background:var(--bg3); border:1px solid var(--border); border-radius:var(--radius); padding:8px 10px; font-size:13px; color:var(--text); font-family:'JetBrains Mono',monospace; outline:none; }
+.dd-add-row input::placeholder { color:var(--text3); }
+.dd-add-row input:focus { border-color:var(--amber); }
+.dd-add-row button { background:var(--amber-bg); border:1px solid var(--amber-border); color:var(--amber); border-radius:var(--radius); padding:8px 14px; cursor:pointer; font-size:13px; font-family:'Inter',sans-serif; white-space:nowrap; font-weight:500; }
+.dd-add-row button:hover { background:var(--amber-border); }
+
+/* repo options */
+.repo-opt { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:var(--radius); cursor:pointer; transition:background .1s; font-size:14px; color:var(--text2); }
+.repo-opt:hover { background:var(--bg3); color:var(--text); }
+.repo-opt.selected { background:var(--amber-bg); color:var(--amber); font-weight:500; }
+.repo-opt i { font-size:15px; flex-shrink:0; }
+
+.dd-empty { text-align:center; padding:14px; font-size:13px; color:var(--text3); }
+
+/* ── ICON BUTTONS ── */
+.icon-btn { width:34px; height:34px; border-radius:var(--radius); border:1px solid var(--border); background:var(--bg3); cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--text2); font-size:17px; flex-shrink:0; transition:border-color .15s,color .15s; position:relative; }
+.icon-btn:hover { border-color:var(--amber); color:var(--amber); }
+.icon-btn.active { border-color:var(--amber); color:var(--amber); background:var(--amber-bg); }
+.footer-btn:hover { border-color:var(--amber) !important; color:var(--amber) !important; background:var(--amber-bg) !important; }
+
+/* ── SETTINGS PANEL ── */
+/* ── NOTIFICATIONS ── */
+.notif-badge {
+  position:absolute; top:4px; right:4px;
+  width:8px; height:8px; border-radius:50%;
+  background:var(--red); border:1.5px solid var(--bg2);
+  animation:pulse-dot 2s ease infinite;
+}
+@keyframes pulse-dot {
+  0%,100% { transform:scale(1); opacity:1; }
+  50%      { transform:scale(1.3); opacity:.7; }
+}
+.notif-panel {
+  display:none; position:absolute; top:calc(100% + 8px); right:0;
+  background:var(--bg2); border:1px solid var(--border);
+  border-radius:var(--radius-lg); box-shadow:var(--shadow);
+  z-index:400; width:360px; overflow:hidden;
+}
+.notif-panel.open { display:block; }
+.notif-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 14px 10px; border-bottom:1px solid var(--border2);
+  font-size:13px; font-weight:600; color:var(--text);
+}
+.notif-ts { font-size:11px; color:var(--text3); font-weight:400; font-family:'JetBrains Mono',monospace; }
+.notif-refresh-btn {
+  width:24px; height:24px; border-radius:var(--radius);
+  border:1px solid var(--border); background:var(--bg3);
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+  color:var(--text3); font-size:13px; transition:color .15s,border-color .15s;
+}
+.notif-refresh-btn:hover { color:var(--amber); border-color:var(--amber); }
+.notif-refresh-btn.spinning i { animation:spin .7s linear infinite; }
+.notif-list { max-height:400px; overflow-y:auto; padding:4px; }
+.notif-list::-webkit-scrollbar { width:4px; }
+.notif-list::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+.notif-empty { text-align:center; padding:24px; font-size:13px; color:var(--text3); }
+.notif-group-title {
+  font-size:11px; font-weight:500; color:var(--text3);
+  text-transform:uppercase; letter-spacing:.05em;
+  padding:6px 10px 4px; display:flex; align-items:center; gap:6px;
+}
+.notif-item {
+  display:flex; align-items:flex-start; gap:10px;
+  padding:9px 10px; border-radius:var(--radius);
+  cursor:pointer; transition:background .1s; text-decoration:none;
+}
+.notif-item:hover { background:var(--bg3); }
+.notif-item.unseen { background:var(--amber-bg); }
+.notif-item.unseen:hover { background:var(--amber-border); }
+.notif-icon { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; margin-top:1px; }
+.notif-icon.approved  { background:var(--green-bg); color:var(--green); }
+.notif-icon.changes   { background:var(--red-bg);   color:var(--red);   }
+.notif-icon.commented { background:var(--blue-bg);  color:var(--blue);  }
+.notif-icon.failed    { background:var(--red-bg);   color:var(--red);   }
+.notif-icon.passed    { background:var(--green-bg); color:var(--green); }
+.notif-icon.merged    { background:var(--blue-bg);  color:var(--blue);  }
+.notif-icon.closed    { background:var(--bg3);      color:var(--text3); }
+.notif-body { flex:1; min-width:0; }
+.notif-event { font-size:12px; font-weight:500; color:var(--text); margin-bottom:2px; }
+.notif-pr    { font-size:11px; color:var(--text3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.notif-time  { font-size:11px; color:var(--text3); flex-shrink:0; font-family:'JetBrains Mono',monospace; margin-top:2px; }
+.notif-divider { height:1px; background:var(--border2); margin:4px 10px; }
+.notif-item.notif-kb-focus { outline:1px solid var(--amber); outline-offset:-1px; background:var(--bg3); }
+
+.settings-panel {
+  display:none; position:absolute; top:calc(100% + 8px); right:0;
+  background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-lg);
+  box-shadow:var(--shadow); z-index:400; width:360px; overflow:hidden;
+}
+.settings-panel.open { display:block; }
+.sp-header { padding:14px 16px 10px; border-bottom:1px solid var(--border2); }
+.sp-header h3 { font-size:14px; font-weight:600; color:var(--text); display:flex; align-items:center; gap:8px; }
+.sp-body { padding:16px; }
+.sp-label { font-size:12px; font-weight:500; color:var(--text2); margin-bottom:6px; display:flex; align-items:center; gap:6px; }
+.sp-token-row { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+.sp-token-row .pat-wrap { flex:1; position:relative; }
+.sp-token-row .pat-wrap input { width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:var(--radius); padding:7px 34px 7px 10px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:12px; outline:none; transition:border-color .15s; }
+.sp-token-row .pat-wrap input:focus { border-color:var(--amber); }
+.sp-token-row .pat-wrap input::placeholder { color:var(--text3); }
+.pat-eye-sp { position:absolute; right:9px; top:50%; transform:translateY(-50%); cursor:pointer; color:var(--text3); font-size:15px; }
+.pat-eye-sp:hover { color:var(--text2); }
+.sp-save-btn { background:var(--amber); color:#000; border:none; border-radius:var(--radius); padding:7px 14px; font-size:13px; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif; white-space:nowrap; }
+.sp-save-btn:hover { opacity:.88; }
+.sp-status { font-size:12px; margin-bottom:12px; padding:6px 10px; border-radius:var(--radius); }
+.sp-status.ok { background:var(--green-bg); color:var(--green); border:1px solid var(--green-border); }
+.sp-status.warn { background:var(--red-bg); color:var(--red); border:1px solid var(--red-border); }
+.sp-divider { height:1px; background:var(--border2); margin:14px 0; }
+.sp-instructions { font-size:12px; color:var(--text3); line-height:1.7; }
+.sp-instructions strong { color:var(--text2); }
+.sp-instructions a { color:var(--blue); text-decoration:none; }
+.sp-instructions a:hover { text-decoration:underline; }
+.sp-instructions ol { padding-left:16px; }
+.sp-instructions li { margin-bottom:2px; }
+.sp-link-btn { display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:6px 12px; background:var(--blue-bg); border:1px solid var(--blue-border); border-radius:var(--radius); color:var(--blue); font-size:12px; text-decoration:none; cursor:pointer; }
+.sp-link-btn:hover { background:var(--blue-border); }
+
+/* ── TOKEN GATE (first-load screen) ── */
+.token-gate { display:flex; align-items:center; justify-content:center; min-height:calc(100vh - 108px); padding:24px; }
+.token-card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-lg); padding:36px 32px; max-width:440px; width:100%; box-shadow:var(--shadow); }
+.token-card .tc-logo { font-family:'JetBrains Mono',monospace; font-weight:500; font-size:22px; color:var(--amber); margin-bottom:6px; }
+.token-card h2 { font-size:20px; font-weight:600; color:var(--text); margin-bottom:6px; }
+.token-card p { font-size:13px; color:var(--text2); margin-bottom:20px; line-height:1.6; }
+.tc-label { font-size:12px; font-weight:500; color:var(--text2); margin-bottom:6px; }
+.tc-input-row { display:flex; gap:8px; margin-bottom:8px; }
+.tc-input-row .pat-wrap { flex:1; position:relative; }
+.tc-input-row .pat-wrap input { width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:var(--radius); padding:9px 36px 9px 12px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:13px; outline:none; transition:border-color .15s; }
+.tc-input-row .pat-wrap input:focus { border-color:var(--amber); }
+.tc-input-row .pat-wrap input::placeholder { color:var(--text3); }
+.tc-save { background:var(--amber); color:#000; border:none; border-radius:var(--radius); padding:9px 18px; font-size:13px; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif; }
+.tc-save:hover { opacity:.88; }
+.tc-divider { height:1px; background:var(--border2); margin:20px 0; }
+.tc-steps { font-size:12px; color:var(--text3); line-height:1.8; }
+.tc-steps strong { color:var(--text2); }
+.tc-steps ol { padding-left:16px; }
+.tc-steps li { margin-bottom:2px; }
+.tc-gh-link { display:inline-flex; align-items:center; gap:6px; margin-top:12px; padding:7px 14px; background:var(--blue-bg); border:1px solid var(--blue-border); border-radius:var(--radius); color:var(--blue); font-size:13px; text-decoration:none; }
+.tc-gh-link:hover { background:var(--blue-border); }
+
+/* ── MAIN ── */
+.main-scroll { flex:1; overflow-y:auto; }
+.main { padding:24px 24px 0; max-width:920px; margin:0 auto; width:100%; }
+
+/* ── STICKY BAR ── */
+.sticky-bar {
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 2px 12px rgba(0,0,0,.15);
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  overflow:hidden;
+  flex-shrink:0;
+  /* animate in/out */
+  max-height:0;
+  opacity:0;
+  transform:translateY(-8px);
+  transition:max-height .3s cubic-bezier(.4,0,.2,1),
+             opacity .25s ease,
+             transform .25s ease;
+  pointer-events:none;
+}
+.sticky-bar.visible {
+  max-height:52px;
+  opacity:1;
+  transform:translateY(0);
+  pointer-events:auto;
+  padding:0 24px;
+  height:44px;
+}
+
+/* summary row cards shrink animation when sticky bar appears */
+.summary-row {
+  display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:24px;
+  transition:opacity .25s ease, transform .25s ease;
+}
+.scrolled-down .summary-row {
+  opacity:0;
+  transform:translateY(-6px) scale(.98);
+  pointer-events:none;
+}
+/* selector row also fades slightly */
+.selector-row { transition:opacity .25s ease; }
+.scrolled-down .selector-row { opacity:0; pointer-events:none; }
+
+.sb-dd-btn {
+  display:flex; align-items:center; gap:6px;
+  padding:4px 10px; height:28px;
+  background:var(--bg3); border:1px solid var(--border);
+  border-radius:var(--radius); cursor:pointer;
+  font-size:12px; color:var(--text2);
+  font-family:'Inter',sans-serif;
+  transition:border-color .15s,color .15s;
+  white-space:nowrap; flex-shrink:0;
+}
+.sb-dd-btn:hover { border-color:var(--amber); color:var(--text); }
+.sb-dd-btn.active { border-color:var(--amber); color:var(--amber); background:var(--amber-bg); }
+.sb-dd-btn .av-xs { width:16px; height:16px; border-radius:50%; overflow:hidden; flex-shrink:0; background:var(--bg2); display:flex; align-items:center; justify-content:center; font-size:8px; font-weight:600; color:var(--text2); border:1px solid var(--border); }
+.sb-dd-btn .av-xs img { width:100%; height:100%; object-fit:cover; }
+.sb-sep { width:1px; height:18px; background:var(--border); flex-shrink:0; }
+.sb-metric {
+  display:flex; align-items:center; gap:5px;
+  padding:4px 10px; height:28px;
+  background:var(--bg3); border:1px solid var(--border);
+  border-radius:var(--radius); cursor:pointer;
+  font-size:12px; color:var(--text2);
+  font-family:'Inter',sans-serif;
+  transition:border-color .15s,background .15s;
+  white-space:nowrap; flex-shrink:0;
+}
+.sb-metric:hover { border-color:var(--amber); color:var(--text); }
+.sb-metric.active { border-color:var(--amber); background:var(--amber-bg); color:var(--amber); }
+.sb-metric .sb-val { font-family:'JetBrains Mono',monospace; font-weight:600; font-size:12px; }
+.sb-metric .sb-val.red   { color:var(--red); }
+.sb-metric .sb-val.amber { color:var(--amber); }
+
+/* ── SUMMARY ROW — unified strip ── */
+.summary-row {
+  display:flex;
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  overflow:hidden;
+  margin-bottom:20px;
+  transition:opacity .25s ease, transform .25s ease;
+}
+.scrolled-down .summary-row {
+  opacity:0;
+  transform:translateY(-6px) scale(.98);
+  pointer-events:none;
+}
+.selector-row { transition:opacity .25s ease; }
+.scrolled-down .selector-row { opacity:0; pointer-events:none; }
+
+.metric {
+  flex:1;
+  text-align:center;
+  padding:14px 10px;
+  cursor:pointer;
+  border-right:1px solid var(--border2);
+  transition:background .15s, opacity .25s;
+  user-select:none;
+  min-width:0;
+}
+.metric:last-child { border-right:none; }
+.metric:hover { background:var(--bg3); }
+.metric.active { background:var(--blue-bg); }
+.metric.active .metric-label { color:var(--blue); }
+.metric.active .metric-val { color:var(--blue); }
+.metric-label { font-size:10px; font-weight:500; color:var(--text3); text-transform:uppercase; letter-spacing:.05em; margin-bottom:6px; display:flex; align-items:center; justify-content:center; gap:4px; }
+.metric-label i { font-size:11px; }
+.metric-val { font-size:24px; font-weight:600; color:var(--text); font-family:'JetBrains Mono',monospace; line-height:1; }
+.metric-val.red { color:var(--red); }
+.metric-val.amber { color:var(--amber); }
+.metric-hint { display:none; }
+
+/* ── SECTION / CARDS ── */
+.section-hd { font-size:12px; font-weight:600; color:var(--text2); text-transform:uppercase; letter-spacing:.07em; margin:0 0 10px; display:flex; align-items:center; gap:8px; }
+.count-pill { font-size:11px; padding:1px 7px; border-radius:99px; font-weight:600; font-family:'JetBrains Mono',monospace; }
+.pill-red   { background:var(--red-bg);   color:var(--red);   border:1px solid var(--red-border);   }
+.pill-amber { background:var(--amber-bg); color:var(--amber); border:1px solid var(--amber-border); }
+.pill-green { background:var(--green-bg); color:var(--green); border:1px solid var(--green-border); }
+.pill-blue  { background:var(--blue-bg);  color:var(--blue);  border:1px solid var(--blue-border);  }
+.pill-gray  { background:var(--bg3);      color:var(--text3); border:1px solid var(--border);       }
+
+.pr-card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; margin-bottom:8px; transition:border-color .15s, box-shadow .15s; border-left-width:3px; }
+.pr-card:hover { border-color:var(--text3); box-shadow:var(--shadow); }
+.pr-card.lred   { border-left-color:var(--red); }
+.pr-card.lamber { border-left-color:var(--amber); }
+.pr-card.lgreen { border-left-color:var(--green); }
+.pr-card.lgray  { border-left-color:var(--border); }
+.pr-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:6px; }
+.pr-title { font-size:14px; font-weight:500; color:var(--text); flex:1; min-width:0; }
+.pr-title a { color:var(--blue); text-decoration:none; transition:color .15s; text-underline-offset:3px; }
+.pr-title a:hover { text-decoration:underline; }
+.pr-badges { display:flex; gap:5px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; align-items:center; }
+.pr-meta { display:flex; flex-wrap:wrap; gap:8px; font-size:12px; color:var(--text3); align-items:center; margin-top:6px; }
+.pr-meta a { color:var(--blue); text-decoration:none; }
+.pr-meta a:hover { text-decoration:underline; }
+.pr-meta i { font-size:12px; vertical-align:-1px; margin-right:2px; }
+.pr-meta-sep { color:var(--border); }
+.reviewer-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; background:var(--bg3); border:1px solid var(--border); border-radius:99px; font-size:11px; color:var(--text2); font-family:'Inter',sans-serif; }
+
+.filter-banner { display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--amber-bg); border:1px solid var(--amber-border); border-radius:var(--radius); margin-bottom:16px; font-size:13px; color:var(--amber); }
+.filter-banner button { margin-left:auto; background:none; border:none; cursor:pointer; color:var(--amber); font-size:13px; display:flex; align-items:center; gap:4px; font-family:'Inter',sans-serif; padding:2px 6px; border-radius:var(--radius); }
+.filter-banner button:hover { background:var(--amber-border); }
+
+.section-wrap {
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  padding:14px 16px;
+  margin-bottom:16px;
+  background:var(--bg2);
+}
+.section-wrap .pr-card { border-left-width:3px; }
+.section-wrap .pr-card:last-child { margin-bottom:0; }
+
+.divider { height:1px; background:var(--border2); margin:20px 0; }
+.state-box { text-align:center; padding:56px 24px; color:var(--text3); }
+.state-box i { font-size:36px; display:block; margin-bottom:12px; }
+.state-box p { font-size:14px; }
+.state-box.err i, .state-box.err p { color:var(--red); }
+.spinner { display:inline-block; width:16px; height:16px; border:2px solid var(--border); border-top-color:var(--amber); border-radius:50%; animation:spin .7s linear infinite; vertical-align:-3px; margin-right:6px; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.loading-box { text-align:center; padding:56px 24px; color:var(--text2); font-size:14px; }
+
+/* ── SELECTOR ROW (inline above dashboard) ── */
+.selector-row {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  margin-bottom:20px;
+}
+.selector-half { position:relative; }
+.selector-btn {
+  width:100%;
+  display:flex; align-items:center; gap:12px;
+  padding:12px 14px;
+  background:var(--bg2); border:1px solid var(--border);
+  border-radius:var(--radius-lg); cursor:pointer;
+  font-family:'Inter',sans-serif; transition:border-color .15s;
+  text-align:left;
+}
+.selector-btn:hover { border-color:var(--amber); }
+.selector-btn.open { border-color:var(--amber); border-bottom-left-radius:0; border-bottom-right-radius:0; border-bottom-color:transparent; }
+.selector-btn .av-sm { width:32px; height:32px; border-radius:50%; overflow:hidden; flex-shrink:0; background:var(--bg3); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:var(--text2); border:1px solid var(--border); }
+.selector-btn .av-sm img { width:100%; height:100%; object-fit:cover; }
+.selector-btn-text { flex:1; min-width:0; }
+.selector-btn-label { font-size:11px; color:var(--text3); font-weight:500; text-transform:uppercase; letter-spacing:.05em; margin-bottom:2px; }
+.selector-btn-value { font-size:14px; font-weight:500; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.selector-btn-value.placeholder { color:var(--text3); font-weight:400; }
+.selector-chev { font-size:14px; color:var(--text3); transition:transform .15s; flex-shrink:0; }
+.selector-btn.open .selector-chev { transform:rotate(180deg); }
+
+/* inline panel drops down flush below the button */
+.inline-panel {
+  display:none;
+  position:absolute; top:100%; left:0; right:0;
+  background:var(--bg2); border:1px solid var(--amber);
+  border-top:none;
+  border-radius:0 0 var(--radius-lg) var(--radius-lg);
+  box-shadow:var(--shadow);
+  z-index:200; overflow:hidden;
+}
+.inline-panel.open { display:block; }
+
+@media (max-width:640px) {
+  .selector-row { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── TOPBAR ── -->
+<div class="topbar" id="topbar">
+  <div class="page-title">Pull Requests Dashboard</div>
+
+  <div class="topbar-right">
+    <!-- Notifications -->
+    <div class="dd-wrap" style="position:relative;">
+      <button class="icon-btn" id="notif-btn" onclick="toggleNotifPanel()" title="Notifications">
+        <i class="ti ti-bell"></i>
+        <span class="notif-badge" id="notif-badge" style="display:none;"></span>
+      </button>
+      <div class="notif-panel" id="notif-panel">
+        <div class="notif-header">
+          <span><i class="ti ti-bell" style="font-size:14px"></i> Notifications</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="notif-ts" id="notif-ts"></span>
+            <button class="notif-refresh-btn" onclick="refreshNotifs()" id="notif-refresh-btn" title="Refresh now"><i class="ti ti-refresh"></i></button>
+          </div>
+        </div>
+        <div class="notif-list" id="notif-list">
+          <div class="notif-empty">Select an engineer to load notifications.</div>
+        </div>
+      </div>
+    </div>
+    <button class="icon-btn" onclick="toggleTheme()" title="Toggle light/dark mode" id="theme-btn">
+      <i class="ti ti-moon" id="theme-icon"></i>
+    </button>
+    <!-- Settings -->
+    <div class="dd-wrap" style="position:relative;">
+      <button class="icon-btn" id="settings-btn" onclick="toggleSettings()" title="Settings">
+        <i class="ti ti-settings"></i>
+      </button>
+      <div class="settings-panel" id="settings-panel">
+        <div class="sp-header">
+          <h3><i class="ti ti-settings"></i> Settings</h3>
+        </div>
+        <div class="sp-body">
+          <div class="sp-label"><i class="ti ti-key"></i> GitHub Personal Access Token</div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:8px;padding:8px 10px;background:var(--bg3);border-radius:var(--radius);border:1px solid var(--border);line-height:1.6;">
+            <i class="ti ti-info-circle" style="font-size:12px;vertical-align:-1px;margin-right:4px;"></i>
+            Your token is stored in browser <code style="font-family:'JetBrains Mono',monospace;font-size:11px;">localStorage</code> and sent only to GitHub's API. Use a scoped short-lived PAT with <strong>repo</strong> + <strong>read:org</strong> only.
+          </div>
+          <div id="sp-token-status"></div>
+          <div class="sp-token-row">
+            <div class="pat-wrap">
+              <input type="password" id="sp-pat-input" placeholder="ghp_…"/>
+              <i class="ti ti-eye pat-eye-sp" id="sp-pat-eye" onclick="toggleSPPat()"></i>
+            </div>
+            <button class="sp-save-btn" onclick="saveToken()">Save</button>
+          </div>
+          <div class="sp-divider"></div>
+          <div class="sp-instructions">
+            <strong>How to generate a token</strong>
+            <ol>
+              <li>Click the button below to open GitHub token settings</li>
+              <li>Click <strong>Generate new token (classic)</strong></li>
+              <li>Give it a name like <code style="font-family:'JetBrains Mono',monospace;font-size:11px;background:var(--bg3);padding:1px 4px;border-radius:3px">pr-dashboard</code></li>
+              <li>Set expiration (90 days recommended)</li>
+              <li>Check <strong>repo</strong> and <strong>read:org</strong> scopes</li>
+              <li>Click <strong>Generate token</strong> and paste it above</li>
+            </ol>
+            <a href="https://github.com/settings/tokens" target="_blank" rel="noopener" class="sp-link-btn">
+              <i class="ti ti-external-link"></i> Open GitHub Token Settings
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOKEN GATE ── -->
+<div id="token-gate" class="token-gate" style="display:none;">
+  <div class="token-card">
+    <div class="tc-logo">pr<span style="color:var(--text3)">/</span>watch</div>
+    <h2>Pull Requests Dashboard</h2>
+    <p>Enter a GitHub Personal Access Token to get started. Your token is stored in browser <code style="font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--bg3);padding:1px 5px;border-radius:3px;">localStorage</code> and sent only to GitHub's API — never to any third party. Use a short-lived PAT with <strong>repo</strong> + <strong>read:org</strong> scopes only.</p>
+    <div class="tc-label"><i class="ti ti-key" style="font-size:12px;vertical-align:-1px"></i> Personal Access Token</div>
+    <div class="tc-input-row">
+      <div class="pat-wrap">
+        <input type="password" id="tc-pat-input" placeholder="ghp_…" autocomplete="off"/>
+        <i class="ti ti-eye pat-eye-sp" id="tc-pat-eye" onclick="toggleTCPat()"></i>
+      </div>
+      <button class="tc-save" onclick="saveTokenFromGate()">Get started</button>
+    </div>
+    <div class="tc-divider"></div>
+    <div class="tc-steps">
+      <strong>How to generate a token</strong>
+      <ol>
+        <li>Click the button below to open GitHub</li>
+        <li>Click <strong>Generate new token (classic)</strong></li>
+        <li>Name it <code style="font-family:'JetBrains Mono',monospace;background:var(--bg3);padding:1px 5px;border-radius:3px">pr-dashboard</code>, set 90-day expiry</li>
+        <li>Check <strong>repo</strong> and <strong>read:org</strong> scopes only</li>
+        <li>Generate, copy, paste above</li>
+      </ol>
+      <a href="https://github.com/settings/tokens" target="_blank" rel="noopener" class="tc-gh-link">
+        <i class="ti ti-brand-github"></i> Open GitHub Token Settings
+      </a>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── STICKY BAR ── -->
+<div class="sticky-bar" id="sticky-bar">
+  <button class="sb-dd-btn" id="sb-eng-btn" onclick="toggleDD('eng')">
+    <div class="av-xs" id="sb-eng-av"><i class="ti ti-user" style="font-size:10px"></i></div>
+    <span id="sb-eng-lbl">Engineer</span>
+    <i class="ti ti-chevron-down" style="font-size:11px;color:var(--text3)"></i>
+  </button>
+  <button class="sb-dd-btn" id="sb-repo-btn" onclick="toggleDD('repo')">
+    <i class="ti ti-git-branch" style="font-size:12px"></i>
+    <span id="sb-repo-lbl">All repos</span>
+    <i class="ti ti-chevron-down" style="font-size:11px;color:var(--text3)"></i>
+  </button>
+  <div class="sb-sep"></div>
+  <button class="sb-metric" id="sb-m-all" onclick="applyFilter('all')">
+    <i class="ti ti-git-pull-request" style="font-size:12px"></i>
+    All PRs <span class="sb-val" id="sb-v-all">—</span>
+  </button>
+  <button class="sb-metric" id="sb-m-attention" onclick="applyFilter('attention')">
+    <i class="ti ti-alert-triangle" style="font-size:12px"></i>
+    Attention <span class="sb-val red" id="sb-v-attention">—</span>
+  </button>
+  <button class="sb-metric" id="sb-m-noreviewer" onclick="applyFilter('noreviewer')">
+    <i class="ti ti-user-x" style="font-size:12px"></i>
+    No Reviewer <span class="sb-val amber" id="sb-v-noreviewer">—</span>
+  </button>
+  <button class="sb-metric" id="sb-m-oldest" onclick="applyFilter('oldest')">
+    <i class="ti ti-clock" style="font-size:12px"></i>
+    Oldest <span class="sb-val amber" id="sb-v-oldest">—</span>
+  </button>
+  <button class="sb-metric" id="sb-m-staledraft" onclick="applyFilter('staledraft')">
+    <i class="ti ti-file-pencil" style="font-size:12px"></i>
+    Stale Drafts <span class="sb-val amber" id="sb-v-staledraft">—</span>
+  </button>
+</div>
+
+<!-- ── MAIN ── -->
+<div class="main-scroll" id="main-scroll">
+<div class="main" id="main-content">
+
+  <!-- Inline selector row — always visible -->
+  <div class="selector-row">
+    <div class="selector-half dd-wrap" id="eng-wrap">
+      <button class="selector-btn" id="eng-btn" onclick="toggleDD('eng')">
+        <div class="av-sm" id="eng-btn-av"><i class="ti ti-user" style="font-size:13px"></i></div>
+        <div class="selector-btn-text">
+          <div class="selector-btn-label">Engineer</div>
+          <div class="selector-btn-value" id="eng-btn-lbl">Select engineer…</div>
+        </div>
+        <i class="ti ti-chevron-down selector-chev" id="eng-chev"></i>
+      </button>
+      <div class="inline-panel" id="eng-panel">
+        <div class="dd-search"><input type="text" id="eng-search" placeholder="Search by name or GitHub handle…" oninput="renderEngList(this.value)" autocomplete="off"/></div>
+        <div class="dd-list" id="eng-list"></div>
+        <div class="dd-add-row">
+          <input type="text" id="eng-add-input" placeholder="Add by username or github.com/username" autocomplete="off"/>
+          <button onclick="addEngineer()"><i class="ti ti-plus"></i> Add</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="selector-half dd-wrap" id="repo-wrap">
+      <button class="selector-btn" id="repo-btn" onclick="toggleDD('repo')">
+        <i class="ti ti-git-branch" style="font-size:18px;flex-shrink:0;color:var(--text3)"></i>
+        <div class="selector-btn-text">
+          <div class="selector-btn-label">Repository</div>
+          <div class="selector-btn-value" id="repo-btn-lbl">All repositories</div>
+        </div>
+        <i class="ti ti-chevron-down selector-chev" id="repo-chev"></i>
+      </button>
+      <div class="inline-panel" id="repo-panel">
+        <div class="dd-search"><input type="text" id="repo-search" placeholder="Search repository…" oninput="renderRepoList(this.value)" autocomplete="off"/></div>
+        <div class="dd-list" id="repo-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="sticky-sentinel" style="height:0;pointer-events:none;"></div>
+  <div id="dashboard">
+    <div class="state-box">
+      <i class="ti ti-git-pull-request"></i>
+      <p>Select an engineer to load their open PRs.</p>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// ── DATA ──
+const DEFAULT_ENGINEERS = [];
+
+let engineers = (() => {
+  const saved = localStorage.getItem('prwatch_engineers');
+  if(saved){
+    try{
+      const parsed = JSON.parse(saved);
+      if(Array.isArray(parsed)){
+        // Sanitise — drop any malformed entries missing name or login
+        const clean = parsed.filter(e => e && typeof e.name === 'string' && typeof e.login === 'string');
+        if(clean.length > 0){
+          // Add any defaults missing from the saved list
+          const logins = new Set(clean.map(e => e.login.toLowerCase()));
+          DEFAULT_ENGINEERS.forEach(d => {
+            if(!logins.has(d.login.toLowerCase())) clean.push({...d});
+          });
+          // Write back sanitised version immediately
+          localStorage.setItem('prwatch_engineers', JSON.stringify(clean));
+          return clean;
+        }
+      }
+    }catch(e){}
+  }
+  const defaults = DEFAULT_ENGINEERS.map(e=>({...e}));
+  localStorage.setItem('prwatch_engineers', JSON.stringify(defaults));
+  return defaults;
+})();
+let avatarCache   = JSON.parse(localStorage.getItem('prwatch_avatars')   || '{}');
+let patToken      = localStorage.getItem('prwatch_pat') || '';
+let activeLogin   = localStorage.getItem('prwatch_active') || null;
+let activeRepo    = null;
+let activeFilter  = null;
+let lastPRs       = [];
+let repoList      = [];
+let lastFetchedAt = null;
+let engKbIdx      = -1; // keyboard nav index for engineer list
+let repoKbIdx     = -1; // keyboard nav index for repo list
+
+// ── NOTIFICATION STATE ──
+let notifItems     = [];
+let notifSeenIds   = new Set(JSON.parse(localStorage.getItem('prwatch_seen_notifs') || '[]'));
+let notifPollTimer = null;
+const NOTIF_POLL_MS = 5 * 60 * 1000;
+
+// ── THEME ──
+(function(){
+  const t = localStorage.getItem('prwatch_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme');
+  const nxt = cur==='dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', nxt);
+  localStorage.setItem('prwatch_theme', nxt);
+  document.getElementById('theme-icon').className = nxt==='dark' ? 'ti ti-sun' : 'ti ti-moon';
+}
+document.getElementById('theme-icon').className = (localStorage.getItem('prwatch_theme')||'light')==='dark' ? 'ti ti-sun' : 'ti ti-moon';
+
+// ── INIT ──
+window.addEventListener('DOMContentLoaded', ()=>{
+  if(!patToken){
+    document.getElementById('token-gate').style.display='flex';
+    document.getElementById('main-content').style.display='none';
+  }
+  document.getElementById('sp-pat-input').value = patToken;
+  updateSpStatus();
+  renderEngList('');
+  if(activeLogin){ updateEngBtn(activeLogin); if(patToken){ fetchPRs(activeLogin); } }
+
+  // Show sticky bar when selector row scrolls out of view
+  document.getElementById('main-scroll').addEventListener('scroll', ()=>{
+    const sentinel = document.getElementById('sticky-sentinel');
+    if(!sentinel) return;
+    const scrolled = sentinel.getBoundingClientRect().top < 0;
+    document.getElementById('sticky-bar').classList.toggle('visible', scrolled);
+    document.getElementById('main-content').classList.toggle('scrolled-down', scrolled);
+  });
+  document.addEventListener('click', e=>{
+    ['eng','repo'].forEach(id=>{
+      const wrap = document.getElementById(id+'-wrap');
+      if(wrap && !wrap.contains(e.target)) closeDD(id);
+    });
+    const sp = document.getElementById('settings-panel');
+    const sb = document.getElementById('settings-btn');
+    if(sp.classList.contains('open') && !sp.contains(e.target) && !sb.contains(e.target)) sp.classList.remove('open');
+    const np = document.getElementById('notif-panel');
+    const nb = document.getElementById('notif-btn');
+    if(np && np.classList.contains('open') && !np.contains(e.target) && !nb.contains(e.target)) closeNotifPanel();
+  });
+  document.getElementById('eng-add-input').addEventListener('keydown', e=>{ if(e.key==='Enter') addEngineer(); });
+  document.getElementById('tc-pat-input').addEventListener('keydown', e=>{ if(e.key==='Enter') saveTokenFromGate(); });
+  document.getElementById('sp-pat-input').addEventListener('keydown', e=>{ if(e.key==='Enter') saveToken(); });
+
+  // Keyboard nav for repo search
+  document.getElementById('repo-search').addEventListener('keydown', e=>{
+    const panel = document.getElementById('repo-panel');
+    if(!panel.classList.contains('open')) return;
+    const items = document.querySelectorAll('#repo-list .repo-opt');
+    if(!items.length) return;
+    if(e.key === 'ArrowDown'){
+      e.preventDefault();
+      repoKbIdx = Math.min(repoKbIdx + 1, items.length - 1);
+      applyRepoKbHighlight(items);
+    } else if(e.key === 'ArrowUp'){
+      e.preventDefault();
+      repoKbIdx = Math.max(repoKbIdx - 1, 0);
+      applyRepoKbHighlight(items);
+    } else if(e.key === 'Enter'){
+      e.preventDefault();
+      if(repoKbIdx >= 0 && items[repoKbIdx]){
+        const repo = items[repoKbIdx].dataset.repo;
+        if(repo) selectRepo(repo);
+      }
+    } else if(e.key === 'Escape'){
+      closeDD('repo');
+    }
+  });
+
+  // Keyboard nav for engineer search
+  document.getElementById('eng-search').addEventListener('keydown', e=>{
+    const panel = document.getElementById('eng-panel');
+    if(!panel.classList.contains('open')) return;
+    const items = document.querySelectorAll('#eng-list .eng-opt');
+    if(!items.length) return;
+    if(e.key === 'ArrowDown'){
+      e.preventDefault();
+      engKbIdx = Math.min(engKbIdx + 1, items.length - 1);
+      applyKbHighlight(items);
+    } else if(e.key === 'ArrowUp'){
+      e.preventDefault();
+      engKbIdx = Math.max(engKbIdx - 1, 0);
+      applyKbHighlight(items);
+    } else if(e.key === 'Enter'){
+      e.preventDefault();
+      if(engKbIdx >= 0 && items[engKbIdx]){
+        const login = items[engKbIdx].dataset.login;
+        if(login) selectEngineer(login);
+      }
+    } else if(e.key === 'Escape'){
+      closeDD('eng');
+    }
+  });
+
+  // Global keyboard shortcuts
+  document.addEventListener('keydown', e=>{
+    // Ignore if typing in an input
+    const tag = document.activeElement.tagName;
+    if(tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    // Cmd+? (Cmd+Shift+/) — toggle shortcuts panel
+    if((e.metaKey || e.ctrlKey) && (e.key === '?' || e.key === '/')){
+      e.preventDefault();
+      toggleShortcutsPanel();
+      return;
+    }
+
+    // Ignore any combo with Cmd/Ctrl/Alt — only bare keys below
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+
+    if(e.key === 'e' || e.key === 'E'){
+      e.preventDefault();
+      const engPanel = document.getElementById('eng-panel');
+      if(engPanel.classList.contains('open')) closeDD('eng');
+      else { ['eng','repo'].forEach(id=>closeDD(id)); openDD('eng'); }
+    }
+    if(e.key === 'r' || e.key === 'R'){
+      e.preventDefault();
+      const repoPanel = document.getElementById('repo-panel');
+      if(repoPanel.classList.contains('open')) closeDD('repo');
+      else { ['eng','repo'].forEach(id=>closeDD(id)); openDD('repo'); }
+    }
+    if(e.key === 'n' || e.key === 'N'){
+      e.preventDefault();
+      const panel = document.getElementById('notif-panel');
+      if(panel.classList.contains('open')) closeNotifPanel();
+      else toggleNotifPanel();
+    }
+
+    // Filter shortcuts
+    if(e.key === '1'){ e.preventDefault(); applyFilter('all'); }
+    if(e.key === '2'){ e.preventDefault(); applyFilter('attention'); }
+    if(e.key === '3'){ e.preventDefault(); applyFilter('noreviewer'); }
+    if(e.key === '4'){ e.preventDefault(); applyFilter('oldest'); }
+    if(e.key === '5'){ e.preventDefault(); applyFilter('staledraft'); }
+
+    if(e.key === 'Escape'){
+      const anyPanelOpen = ['eng','repo'].some(id => document.getElementById(id+'-panel').classList.contains('open'));
+      const spOpen = document.getElementById('settings-panel').classList.contains('open');
+      const scOpen = document.getElementById('shortcuts-panel').classList.contains('open');
+      const npOpen = document.getElementById('notif-panel').classList.contains('open');
+      if(anyPanelOpen){ ['eng','repo'].forEach(id=>closeDD(id)); return; }
+      if(spOpen){ document.getElementById('settings-panel').classList.remove('open'); return; }
+      if(npOpen){ closeNotifPanel(); return; }
+      if(scOpen){ closeShortcutsPanel(); return; }
+      if(activeFilter || activeRepo){
+        activeFilter = null; activeRepo = null;
+        updateRepoBtn(null); renderRepoList('');
+        if(lastPRs.length) renderDashboard(lastPRs);
+      }
+    }
+
+    const notifOpen = document.getElementById('notif-panel').classList.contains('open');
+
+    // Notification keyboard nav
+    if(notifOpen){
+      if(e.key === 'ArrowDown'){
+        e.preventDefault();
+        const items = document.querySelectorAll('#notif-list .notif-item');
+        if(!items.length) return;
+        notifKbIdx = Math.min(notifKbIdx + 1, items.length - 1);
+        applyNotifKbHighlight();
+        return;
+      }
+      if(e.key === 'ArrowUp'){
+        e.preventDefault();
+        const items = document.querySelectorAll('#notif-list .notif-item');
+        if(!items.length) return;
+        notifKbIdx = Math.max(notifKbIdx - 1, 0);
+        applyNotifKbHighlight();
+        return;
+      }
+      if(e.key === 'Enter'){
+        e.preventDefault();
+        const items = document.querySelectorAll('#notif-list .notif-item');
+        if(notifKbIdx >= 0 && items[notifKbIdx]){
+          window.open(items[notifKbIdx].dataset.url, '_blank');
+        }
+        return;
+      }
+    }
+
+    // PR navigation — only when notif panel closed
+    if(!notifOpen){
+      if(e.key === 'ArrowDown'){ e.preventDefault(); movePRFocus(1); }
+      if(e.key === 'ArrowUp'){   e.preventDefault(); movePRFocus(-1); }
+      if(e.key === 'Enter'){
+        const focused = document.querySelector('.pr-card.pr-kb-focus');
+        if(focused){ const link = focused.querySelector('a'); if(link) window.open(link.href, '_blank'); }
+      }
+    }
+  });
+});
+
+// ── TOKEN GATE ──
+function saveTokenFromGate(){
+  const val = document.getElementById('tc-pat-input').value.trim();
+  if(!val) return;
+  patToken = val;
+  localStorage.setItem('prwatch_pat', patToken);
+  document.getElementById('sp-pat-input').value = patToken;
+  updateSpStatus();
+  document.getElementById('token-gate').style.display='none';
+  document.getElementById('main-content').style.display='';
+  if(activeLogin) fetchPRs(activeLogin);
+}
+function toggleTCPat(){
+  const i=document.getElementById('tc-pat-input');
+  const e=document.getElementById('tc-pat-eye');
+  i.type=i.type==='password'?'text':'password';
+  e.className=i.type==='password'?'ti ti-eye pat-eye-sp':'ti ti-eye-off pat-eye-sp';
+  e.id='tc-pat-eye';
+}
+
+// ── SETTINGS ──
+function toggleSettings(){
+  const panel = document.getElementById('settings-panel');
+  const btn   = document.getElementById('settings-btn');
+  const opening = !panel.classList.contains('open');
+  panel.classList.toggle('open');
+  btn.classList.toggle('active');
+  if(opening){
+    updateSpStatus();
+  }
+}
+
+// ── PR KEYBOARD FOCUS ──
+let prKbIdx = -1;
+function movePRFocus(dir){
+  const cards = document.querySelectorAll('#dashboard .pr-card');
+  if(!cards.length) return;
+  cards.forEach(c => c.classList.remove('pr-kb-focus'));
+  prKbIdx = Math.max(0, Math.min(prKbIdx + dir, cards.length - 1));
+  cards[prKbIdx].classList.add('pr-kb-focus');
+  cards[prKbIdx].scrollIntoView({ block:'nearest' });
+}
+
+// ── SHORTCUTS PANEL ──
+function toggleShortcutsPanel(){
+  const el = document.getElementById('shortcuts-panel');
+  if(el) el.classList.toggle('open');
+}
+function closeShortcutsPanel(){
+  const el = document.getElementById('shortcuts-panel');
+  if(el) el.classList.remove('open');
+}
+function toggleSPPat(){
+  const i=document.getElementById('sp-pat-input');
+  const e=document.getElementById('sp-pat-eye');
+  i.type=i.type==='password'?'text':'password';
+  e.className=i.type==='password'?'ti ti-eye pat-eye-sp':'ti ti-eye-off pat-eye-sp';
+}
+function saveToken(){
+  const val = document.getElementById('sp-pat-input').value.trim();
+  if(!val) return;
+  patToken = val;
+  localStorage.setItem('prwatch_pat', patToken);
+  updateSpStatus();
+  if(activeLogin) fetchPRs(activeLogin);
+}
+
+function updateSpStatus(){
+  const el = document.getElementById('sp-token-status');
+  if(!el) return;
+  if(!patToken){
+    el.className='sp-status warn';
+    el.innerHTML='No token set — PRs cannot be loaded.';
+  } else if(patToken.startsWith('ghp_')||patToken.startsWith('github_pat_')){
+    el.className='sp-status ok';
+    el.innerHTML='✓ Token set and ready.';
+  } else {
+    el.className='sp-status warn';
+    el.innerHTML='⚠ Unrecognised token format.';
+  }
+}
+
+function handleTokenExpiry(){
+  // Mark token as bad in the settings status
+  const el = document.getElementById('sp-token-status');
+  if(el){ el.className='sp-status warn'; el.textContent='⚠ Token expired or revoked — please enter a new one.'; }
+
+  // Show inline prompt in the dashboard
+  const dash = document.getElementById('dashboard');
+  if(dash){
+    dash.innerHTML=`<div class="state-box err">
+      <i class="ti ti-lock" style="font-size:36px;display:block;margin-bottom:12px"></i>
+      <p style="margin-bottom:6px;font-weight:500;color:var(--text)">GitHub token expired or revoked</p>
+      <p style="font-size:13px;margin-bottom:16px">Your Personal Access Token is no longer valid. Generate a new one and update it in Settings.</p>
+      <button onclick="openSettingsForToken()" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--radius);cursor:pointer;color:var(--amber);font-size:13px;font-weight:500;font-family:'Inter',sans-serif;">
+        <i class="ti ti-settings"></i> Open Settings to update token
+      </button>
+    </div>`;
+  }
+}
+
+function openSettingsForToken(){
+  const panel = document.getElementById('settings-panel');
+  const btn   = document.getElementById('settings-btn');
+  if(panel){ panel.classList.add('open'); btn.classList.add('active'); }
+  updateSpStatus();
+  setTimeout(()=>{ const inp = document.getElementById('sp-pat-input'); if(inp){ inp.focus(); inp.select(); } }, 100);
+}
+
+// ── DROPDOWN TOGGLE ──
+function toggleDD(id){
+  const open = document.getElementById(id+'-panel').classList.contains('open');
+  ['eng','repo'].forEach(i=>closeDD(i));
+  if(!open){ openDD(id); }
+}
+function openDD(id){
+  document.getElementById(id+'-panel').classList.add('open');
+  document.getElementById(id+'-btn').classList.add('open');
+  if(id==='eng'){ document.getElementById('eng-search').value=''; renderEngList(''); setTimeout(()=>document.getElementById('eng-search').focus(),60); }
+  if(id==='repo'){ document.getElementById('repo-search').value=''; renderRepoList(''); setTimeout(()=>document.getElementById('repo-search').focus(),60); }
+}
+function closeDD(id){
+  document.getElementById(id+'-panel').classList.remove('open');
+  document.getElementById(id+'-btn').classList.remove('open');
+}
+function handleOverlayClick(e, id){
+  if(e.target === document.getElementById(id+'-overlay')) closeDD(id);
+}
+
+// ── ENGINEER DROPDOWN ──
+function sortedEngineers(){
+  return [...engineers]
+    .filter(e => e && e.name && e.login)
+    .sort((a,b) => a.name.localeCompare(b.name));
+}
+
+function applyKbHighlight(items){
+  items.forEach((el, i) => {
+    if(i === engKbIdx){
+      el.classList.add('kb-focus');
+      el.scrollIntoView({ block:'nearest' });
+    } else {
+      el.classList.remove('kb-focus');
+    }
+  });
+}
+
+function applyRepoKbHighlight(items){
+  items.forEach((el, i) => {
+    if(i === repoKbIdx){
+      el.classList.add('kb-focus');
+      el.scrollIntoView({ block:'nearest' });
+    } else {
+      el.classList.remove('kb-focus');
+    }
+  });
+}
+
+function renderEngList(q){
+  const list = document.getElementById('eng-list');
+  const lq   = q.toLowerCase();
+  const src  = sortedEngineers();
+  const filtered = q ? src.filter(e => (e.name||'').toLowerCase().includes(lq) || (e.login||'').toLowerCase().includes(lq)) : src;
+  if(!filtered.length){ list.innerHTML='<div class="dd-empty">No engineers found</div>'; engKbIdx=-1; return; }
+  list.innerHTML = filtered.map((eng, i)=>{
+    const av  = avatarCache[eng.login];
+    const avH = av ? `<div class="av"><img src="${av}" alt="" loading="lazy"/></div>` : `<div class="av">${ini(eng.name)}</div>`;
+    const sel = eng.login===activeLogin?' selected':'';
+    const chk = eng.login===activeLogin ? '<i class="ti ti-check" style="color:var(--amber);font-size:13px;flex-shrink:0"></i>' : '';
+    const del = `<span class="eng-opt-del" onclick="removeEngineer('${esc(eng.login)}',event)" title="Remove engineer"><i class="ti ti-x"></i></span>`;
+    return `<div class="eng-opt${sel}" data-login="${esc(eng.login)}" data-idx="${i}" onclick="selectEngineer('${esc(eng.login)}')">${avH}<div class="eng-opt-info"><div class="eng-opt-name">${esc(eng.name)}</div><div class="eng-opt-handle">${esc(eng.login)}</div></div>${chk}${del}</div>`;
+  }).join('');
+  engKbIdx = -1;
+  // Auto-highlight first result when searching
+  if(q && filtered.length){
+    engKbIdx = 0;
+    setTimeout(()=>{
+      const items = document.querySelectorAll('#eng-list .eng-opt');
+      if(items.length) applyKbHighlight(items);
+    }, 0);
+  }
+}
+
+async function addEngineer(){
+  const input = document.getElementById('eng-add-input');
+  let raw = input.value.trim();
+  if(!raw) return;
+  // Accept full GitHub URL or bare username
+  raw = raw.replace(/^https?:\/\/github\.com\//i,'').replace(/^\/+|\/+$/g,'').split('/')[0].trim();
+  if(!raw) return;
+
+  // Resolve real login + name via GitHub API first
+  let name = raw, login = raw;
+  try{
+    const headers = patToken ? {Authorization:`Bearer ${patToken}`} : {};
+    const r = await fetch(`https://api.github.com/users/${raw}`, {headers});
+    if(r.ok){
+      const d = await r.json();
+      login = d.login;                        // canonical casing from GitHub
+      name  = d.name || d.login;
+      if(d.avatar_url){
+        avatarCache[login] = d.avatar_url;
+        localStorage.setItem('prwatch_avatars', JSON.stringify(avatarCache));
+      }
+    }
+  }catch(e){}
+
+  // Deduplicate against resolved login
+  if(engineers.find(e => e.login.toLowerCase() === login.toLowerCase())){
+    input.value = '';
+    renderEngList('');
+    selectEngineer(engineers.find(e => e.login.toLowerCase() === login.toLowerCase()).login);
+    return;
+  }
+
+  engineers.push({name, login});
+  saveEngineers();               // persist immediately after push
+  input.value = '';
+  renderEngList('');
+  selectEngineer(login);
+}
+
+function removeEngineer(login, e){
+  e.stopPropagation();
+  engineers = engineers.filter(eng=>eng.login!==login);
+  saveEngineers();
+  if(activeLogin===login){ activeLogin=null; localStorage.removeItem('prwatch_active'); updateEngBtn(null); document.getElementById('dashboard').innerHTML=`<div class="state-box"><i class="ti ti-git-pull-request"></i><p>Select an engineer to load their PRs.</p></div>`; }
+  renderEngList('');
+}
+
+function saveEngineers(){
+  const serialised = JSON.stringify(engineers);
+  localStorage.setItem('prwatch_engineers', serialised);
+}
+
+function updateEngBtn(login){
+  const eng = login ? engineers.find(e=>e.login===login) : null;
+  const name = eng ? eng.name : null;
+  const av   = login ? avatarCache[login] : null;
+  const avEl = document.getElementById('eng-btn-av');
+  avEl.innerHTML = av ? `<img src="${av}" alt="" loading="lazy"/>` : `<i class="ti ti-user" style="font-size:13px"></i>`;
+  const lbl = document.getElementById('eng-btn-lbl');
+  lbl.textContent = name || 'Select engineer…';
+  lbl.className = name ? 'selector-btn-value' : 'selector-btn-value placeholder';
+  updateStickyBar(null);
+}
+
+function selectEngineer(login){
+  activeLogin  = login;
+  activeRepo   = null;
+  activeFilter = null;
+  lastHitCap   = false;
+  localStorage.setItem('prwatch_active',login);
+  updateEngBtn(login);
+  closeDD('eng');
+  updateRepoBtn(null);
+  renderRepoList('');
+  // Clear notifications immediately so panel shows empty for old engineer
+  if(notifPollTimer) clearInterval(notifPollTimer);
+  notifItems = []; notifAllActivities = []; notifKbIdx = -1;
+  updateNotifBadge();
+  renderNotifPanel();
+  fetchPRs(login); // startNotifPoll called inside fetchPRs after PRs load
+}
+
+// ── REPO DROPDOWN ──
+function renderRepoList(q){
+  const list = document.getElementById('repo-list');
+  const lq   = q.toLowerCase();
+  const sorted = [...repoList].sort((a,b) => a.localeCompare(b));
+  const all  = [{repo:'__all__', label:'All repositories'}, ...sorted.map(r=>({repo:r, label:r}))];
+  const filtered = q ? all.filter(r => r.label.toLowerCase().includes(lq)) : all;
+  if(!filtered.length){ list.innerHTML='<div class="dd-empty">No repos found</div>'; repoKbIdx=-1; return; }
+  list.innerHTML = filtered.map((r, i)=>{
+    const sel = (r.repo==='__all__' && !activeRepo) || r.repo===activeRepo ? ' selected' : '';
+    return `<div class="repo-opt${sel}" data-repo="${esc(r.repo)}" data-idx="${i}" onclick="selectRepo('${esc(r.repo)}')"><i class="ti ti-git-branch"></i>${esc(r.label)}</div>`;
+  }).join('');
+  repoKbIdx = -1;
+  // Auto-highlight first result when searching
+  if(q && filtered.length){
+    repoKbIdx = 0;
+    setTimeout(()=>{
+      const items = document.querySelectorAll('#repo-list .repo-opt');
+      if(items.length) applyRepoKbHighlight(items);
+    }, 0);
+  }
+}
+
+function updateRepoBtn(repo){
+  activeRepo = repo;
+  if(repo) localStorage.setItem('prwatch_pinned_repo', repo);
+  else localStorage.removeItem('prwatch_pinned_repo');
+  const lbl = document.getElementById('repo-btn-lbl');
+  lbl.textContent = repo || 'All repositories';
+  lbl.className = repo ? 'selector-btn-value' : 'selector-btn-value placeholder';
+  updateStickyBar(null);
+}
+
+function selectRepo(repo){
+  updateRepoBtn(repo==='__all__' ? null : repo);
+  closeDD('repo');
+  activeFilter = null;
+  if(lastPRs.length) renderDashboard(lastPRs);
+}
+
+// ── GITHUB ──
+function localMidnight(date){
+  // Returns a new Date snapped to midnight in the user's local timezone
+  // by using the local year/month/day — avoids UTC shift issues
+  const d = new Date(date);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function wdSince(iso){
+  // Parse the ISO timestamp (UTC from GitHub) — JS Date handles this correctly,
+  // converting to local time automatically. Then snap both to local midnight
+  // so we count calendar weekdays in the user's own timezone (e.g. IST).
+  let d = localMidnight(new Date(iso));
+  const n = localMidnight(new Date());
+  let c = 0;
+  while(d < n){
+    d.setDate(d.getDate() + 1);
+    const w = d.getDay();
+    if(w > 0 && w < 6) c++;
+  }
+  return c;
+}
+async function ghFetch(path){
+  const headers={Accept:'application/vnd.github+json'};
+  if(patToken) headers['Authorization']=`Bearer ${patToken}`;
+  const r=await fetch(`https://api.github.com${path}`,{headers});
+  if(!r.ok){
+    const e=await r.json().catch(()=>({}));
+    if(r.status===401||r.status===403){
+      const err = new Error(e.message||`GitHub ${r.status}`);
+      err.isTokenError = true;
+      throw err;
+    }
+    throw new Error(e.message||`GitHub ${r.status}`);
+  }
+  return r.json();
+}
+
+async function fetchPRs(login){
+  const dash=document.getElementById('dashboard');
+  const eng=engineers.find(e=>e.login===login);
+  const name=eng?eng.name:login;
+  dash.innerHTML=`<div class="loading-box"><span class="spinner"></span>Fetching PRs for ${esc(name)}…</div>`;
+  if(!patToken){ dash.innerHTML=`<div class="state-box err"><i class="ti ti-lock"></i><p>No GitHub token — open Settings to add one.</p></div>`; return; }
+  try{
+    if(!avatarCache[login]){
+      try{ const u=await ghFetch(`/users/${login}`); if(u.avatar_url){avatarCache[login]=u.avatar_url;localStorage.setItem('prwatch_avatars',JSON.stringify(avatarCache));updateEngBtn(login);renderEngList('');} }catch(e){}
+    }
+    const search=await ghFetch(`/search/issues?q=is:pr+is:open+author:${login}&per_page=30`);
+    const items=(search.items||[]);
+    const hitCap = items.length === 30;
+    if(!items.length){ dash.innerHTML=`<div class="state-box"><i class="ti ti-circle-check"></i><p>No open PRs for ${esc(name)}.</p></div>`; repoList=[]; renderRepoList(''); return; }
+    const prs=await Promise.all(items.map(async item=>{
+      const repoMatch=item.repository_url.match(/repos\/(.+)$/);
+      const repoFull=repoMatch?repoMatch[1]:'';
+      const repo=repoFull.split('/')[1]||repoFull;
+      let reviewers=[],draft=item.draft||false,approved=false;
+      try{
+        const d=await ghFetch(`/repos/${repoFull}/pulls/${item.number}`);
+        reviewers=(d.requested_reviewers||[]).map(r=>r.login);
+        draft=d.draft||false;
+      }catch(e){}
+      // Fetch reviews to detect approved-but-not-merged state
+      if(!draft){
+        try{
+          const reviews=await ghFetch(`/repos/${repoFull}/pulls/${item.number}/reviews?per_page=30`);
+          // Build latest state per reviewer (last review wins)
+          const latestByReviewer={};
+          reviews.forEach(r=>{ if(r.state!=='COMMENTED') latestByReviewer[r.user.login]=r.state; });
+          const states=Object.values(latestByReviewer);
+          // Approved = at least one APPROVED, zero CHANGES_REQUESTED remaining
+          approved = states.includes('APPROVED') && !states.includes('CHANGES_REQUESTED');
+        }catch(e){}
+      }
+      const body=item.body||'';
+      const cuMatches=[...body.matchAll(/https?:\/\/(app\.clickup\.com|pattern\.clickup\.com)\/[^\s\)\]"<]+/g)];
+      const cuLinks=[...new Set(cuMatches.map(m=>m[0]))].map(url=>{ const m=url.match(/INT-\d+/); return{url,label:m?m[0]:'ClickUp'}; });
+      return{title:item.title,url:item.html_url,repo,repoFull,number:item.number,created_at:item.created_at,comments:item.comments,reviewers,draft,approved,cuLinks,wdAge:wdSince(item.created_at)};
+    }));
+    lastPRs=prs;
+    lastFetchedAt = new Date();
+    repoList=[...new Set(prs.map(p=>p.repo))].sort();
+    updateFetchedTs();
+    renderRepoList('');
+    activeFilter=null;
+    // Restore pinned repo if it exists in this engineer's PRs, otherwise reset
+    const pinnedRepo = localStorage.getItem('prwatch_pinned_repo');
+    if(pinnedRepo && repoList.includes(pinnedRepo)){
+      activeRepo = pinnedRepo;
+      updateRepoBtn(pinnedRepo);
+    } else {
+      activeRepo = null;
+      updateRepoBtn(null);
+    }
+    renderDashboard(prs, hitCap);
+    startNotifPoll(login); // start after PRs loaded so notifications use correct data
+  }catch(e){
+    if(e.isTokenError){
+      handleTokenExpiry();
+    } else {
+      dash.innerHTML=`<div class="state-box err"><i class="ti ti-alert-triangle"></i><p>${esc(e.message)}</p></div>`;
+    }
+  }
+}
+
+// ── FILTER ──
+// ── STICKY BAR ──
+function updateStickyBar(counts){
+  if(counts){
+    const map = {all: counts.total, attention: counts.attention, noreviewer: counts.noreviewer, oldest: counts.oldest+'wd', staledraft: counts.staledraft};
+    Object.keys(map).forEach(k => { const el=document.getElementById('sb-v-'+k); if(el) el.textContent=map[k]; });
+    ['all','attention','noreviewer','oldest','staledraft'].forEach(k => {
+      const el=document.getElementById('sb-m-'+k);
+      if(el) el.classList.toggle('active', activeFilter===k);
+    });
+  }
+  // sync engineer
+  const eng = activeLogin ? engineers.find(e=>e.login===activeLogin) : null;
+  const sbEl = document.getElementById('sb-eng-lbl'); if(sbEl) sbEl.textContent = eng ? eng.name : 'Engineer';
+  const sbAv = document.getElementById('sb-eng-av');
+  if(sbAv){ const av=activeLogin?avatarCache[activeLogin]:null; sbAv.innerHTML=av?`<img src="${av}" alt="" loading="lazy"/>`:`<i class="ti ti-user" style="font-size:10px"></i>`; }
+  // sync repo
+  const sbRl = document.getElementById('sb-repo-lbl'); if(sbRl) sbRl.textContent = activeRepo||'All repos';
+  const sbRb = document.getElementById('sb-repo-btn'); if(sbRb) sbRb.classList.toggle('active', !!activeRepo);
+}
+
+function applyFilter(type){
+  activeFilter = activeFilter===type ? null : type;
+  renderDashboard(lastPRs);
+}
+
+// ── RENDER ──
+let lastHitCap = false;
+
+function updateFetchedTs(){
+  const el = document.getElementById('footer-fetched-ts');
+  if(!el || !lastFetchedAt) return;
+  el.innerHTML = `<i class="ti ti-clock" style="font-size:12px;"></i> Fetched at ${lastFetchedAt.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}`;
+  el.style.display = 'flex';
+}
+
+function renderDashboard(prs, hitCap){
+  if(hitCap !== undefined) lastHitCap = hitCap;
+  const filtered    = activeRepo ? prs.filter(p=>p.repo===activeRepo) : prs;
+  const attention   = filtered.filter(p=>!p.draft&&(p.wdAge>=4||p.reviewers.length===0));
+  const inReview    = filtered.filter(p=>!p.draft&&p.wdAge<4&&p.reviewers.length>0);
+  const drafts      = filtered.filter(p=>p.draft);
+  const staleDrafts = drafts.filter(p=>p.wdAge>=7);
+  const attNums     = new Set(attention.map(p=>p.number));
+  const inRevClean  = inReview.filter(p=>!attNums.has(p.number));
+  const stalest     = filtered.reduce((m,p)=>p.wdAge>m?p.wdAge:m,0);
+  const stalestPR   = filtered.find(p=>p.wdAge===stalest);
+  const noRev       = filtered.filter(p=>!p.draft&&p.reviewers.length===0).length;
+  updateStickyBar({ total:filtered.length, attention:attention.length, noreviewer:noRev, oldest:stalest, staledraft:staleDrafts.length });
+
+  let html=`<div class="summary-row">
+    <div class="metric${activeFilter==='all'?' active':''}" onclick="applyFilter('all')">
+      <div class="metric-label"><i class="ti ti-git-pull-request"></i> All Open PRs</div>
+      <div class="metric-val">${filtered.length}</div>
+    </div>
+    <div class="metric${activeFilter==='attention'?' active':''}" onclick="applyFilter('attention')">
+      <div class="metric-label"><i class="ti ti-alert-triangle"></i> Needs Attention</div>
+      <div class="metric-val ${attention.length>0?'red':''}">${attention.length}</div>
+    </div>
+    <div class="metric${activeFilter==='noreviewer'?' active':''}" onclick="applyFilter('noreviewer')">
+      <div class="metric-label"><i class="ti ti-user-x"></i> No Reviewer</div>
+      <div class="metric-val ${noRev>0?'amber':''}">${noRev}</div>
+    </div>
+    <div class="metric${activeFilter==='oldest'?' active':''}" onclick="applyFilter('oldest')">
+      <div class="metric-label"><i class="ti ti-clock"></i> Oldest PR</div>
+      <div class="metric-val ${stalest>=4?'amber':''}">${stalest}wd</div>
+    </div>
+    <div class="metric${activeFilter==='staledraft'?' active':''}" onclick="applyFilter('staledraft')">
+      <div class="metric-label"><i class="ti ti-file-pencil"></i> Stale Drafts</div>
+      <div class="metric-val ${staleDrafts.length>0?'amber':''}">${staleDrafts.length}</div>
+    </div>
+  </div>`;
+
+  if(lastHitCap){
+    html += `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:12px;background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--radius);font-size:12px;color:var(--amber);">
+      <i class="ti ti-alert-triangle" style="flex-shrink:0"></i>
+      Showing 30 PRs — GitHub's API limit. This engineer may have additional open PRs not shown here.
+    </div>`;
+  }
+
+  const activeFilters=[];
+  if(activeFilter){ const lbl={all:'All Open PRs',attention:'Needs Attention',noreviewer:'No Reviewer',oldest:'Oldest PR',staledraft:'Stale Drafts'}; activeFilters.push({label:lbl[activeFilter],type:activeFilter}); }
+  if(activeRepo) activeFilters.push({label:`Repo: ${activeRepo}`,type:'repo'});
+  if(activeFilters.length){
+    html+=`<div class="filter-banner"><i class="ti ti-filter"></i> ${activeFilters.map(f=>`<strong>${f.label}</strong>`).join(' · ')}
+      <button onclick="clearFilters()"><i class="ti ti-x"></i> Clear</button></div>`;
+  }
+
+  let display={attention,inReview:inRevClean,drafts};
+  if(activeFilter==='attention')   display={attention,inReview:[],drafts:[]};
+  else if(activeFilter==='noreviewer'){ const nr=filtered.filter(p=>!p.draft&&p.reviewers.length===0); display={attention:nr,inReview:[],drafts:[]}; }
+  else if(activeFilter==='oldest') display={attention:stalestPR?[stalestPR]:[],inReview:[],drafts:[]};
+  else if(activeFilter==='staledraft') display={attention:[],inReview:[],drafts:staleDrafts};
+
+  // Ready to Merge — only shown when no filter is active
+  const readyToMerge = filtered.filter(p => !p.draft && p.approved);
+  if(readyToMerge.length && !activeFilter){
+    html+=`<div class="section-wrap">`;
+    html+=`<div class="section-hd" style="color:var(--green)"><i class="ti ti-git-merge"></i> Ready to Merge <span class="count-pill pill-green">${readyToMerge.length}</span></div>`;
+    readyToMerge.forEach(pr=>{ html+=renderCard(pr,'merge'); });
+    html+=`</div>`;
+  }
+
+  if(display.attention.length){
+    html+=`<div class="section-wrap">`;
+    html+=`<div class="section-hd"><i class="ti ti-alert-triangle"></i> Needs Attention <span class="count-pill pill-red">${display.attention.length}</span></div>`;
+    display.attention.forEach(pr=>{html+=renderCard(pr,'attention');});
+    html+=`</div>`;
+  }
+  if(display.inReview.length){
+    html+=`<div class="section-wrap">`;
+    html+=`<div class="section-hd"><i class="ti ti-circle-check"></i> In Review <span class="count-pill pill-green">${display.inReview.length}</span></div>`;
+    display.inReview.forEach(pr=>{html+=renderCard(pr,'review');});
+    html+=`</div>`;
+  }
+  if(display.drafts.length){
+    const draftLabel = activeFilter==='staledraft' ? `Stale Drafts` : `Drafts`;
+    const draftPill  = activeFilter==='staledraft' ? 'pill-amber' : 'pill-gray';
+    html+=`<div class="section-wrap">`;
+    html+=`<div class="section-hd"><i class="ti ti-file-pencil"></i> ${draftLabel} <span class="count-pill ${draftPill}">${display.drafts.length}</span></div>`;
+    display.drafts.forEach(pr=>{html+=renderCard(pr,'draft');});
+    html+=`</div>`;
+  }
+  if(!display.attention.length&&!display.inReview.length&&!display.drafts.length) html+=`<div class="state-box"><i class="ti ti-circle-check"></i><p>Nothing here for this filter.</p></div>`;
+
+  document.getElementById('dashboard').innerHTML=html;
+  prKbIdx = -1;
+}
+
+// ── NOTIFICATIONS ──
+function toggleNotifPanel(){
+  const panel = document.getElementById('notif-panel');
+  const btn   = document.getElementById('notif-btn');
+  const isOpen = panel.classList.toggle('open');
+  btn.classList.toggle('active', isOpen);
+  if(isOpen){
+    markAllSeen();
+    renderNotifPanel();
+  }
+}
+
+function closeNotifPanel(){
+  document.getElementById('notif-panel').classList.remove('open');
+  document.getElementById('notif-btn').classList.remove('active');
+  notifKbIdx = -1;
+}
+
+function markAllSeen(){
+  notifItems.forEach(n => notifSeenIds.add(n.id));
+  localStorage.setItem('prwatch_seen_notifs', JSON.stringify([...notifSeenIds]));
+  document.getElementById('notif-badge').style.display = 'none';
+}
+
+function updateNotifBadge(){
+  const unseen = notifItems.filter(n => !notifSeenIds.has(n.id)).length;
+  const badge = document.getElementById('notif-badge');
+  badge.style.display = unseen > 0 ? 'block' : 'none';
+}
+
+function timeAgo(iso){
+  const diff = Math.floor((Date.now() - new Date(iso)) / 1000);
+  if(diff < 60)   return 'just now';
+  if(diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if(diff < 86400)return `${Math.floor(diff/3600)}h ago`;
+  return `${Math.floor(diff/86400)}d ago`;
+}
+
+function notifMeta(type){
+  const map = {
+    approved:  { icon:'ti-circle-check', label:'Approved',          cls:'approved'  },
+    changes:   { icon:'ti-git-pull-request-closed', label:'Changes requested', cls:'changes'  },
+    commented: { icon:'ti-message',      label:'Reviewed with comments', cls:'commented' },
+    failed:    { icon:'ti-circle-x',     label:'Build failed',       cls:'failed'    },
+    passed:    { icon:'ti-circle-check', label:'Build passed',       cls:'passed'    },
+    merged:    { icon:'ti-git-merge',    label:'PR merged',          cls:'merged'    },
+    closed:    { icon:'ti-circle-minus', label:'PR closed',          cls:'closed'    },
+  };
+  return map[type] || { icon:'ti-bell', label:type, cls:'commented' };
+}
+
+async function fetchNotificationsForEngineer(login){
+  if(!patToken || !login) return [];
+  // Always use lastPRs only if they belong to the current login — never reuse stale data
+  const prs = (lastPRs.length && activeLogin === login)
+    ? lastPRs
+    : await ghFetch(`/search/issues?q=is:pr+author:${login}&per_page=20`)
+        .then(d => (d.items||[]).map(i => {
+          const m = i.repository_url.match(/repos\/(.+)$/);
+          return { number:i.number, title:i.title, url:i.html_url, repoFull:m?m[1]:'' };
+        })).catch(()=>[]);
+
+  const activities = [];
+  await Promise.all(prs.slice(0, 15).map(async pr => {
+    const rf = pr.repoFull || '';
+    if(!rf) return;
+    try {
+      const reviews = await ghFetch(`/repos/${rf}/pulls/${pr.number}/reviews?per_page=20`);
+      reviews.forEach(r => {
+        if(!r.submitted_at) return;
+        let type = null;
+        if(r.state === 'APPROVED')               type = 'approved';
+        else if(r.state === 'CHANGES_REQUESTED') type = 'changes';
+        else if(r.state === 'COMMENTED')         type = 'commented';
+        if(type) activities.push({
+          id: `review-${pr.number}-${r.id}`,
+          type, prTitle:pr.title, prUrl:pr.url,
+          actor: r.user?.login || 'Someone',
+          ts: r.submitted_at
+        });
+      });
+    } catch(e){}
+    try {
+      const sha = await ghFetch(`/repos/${rf}/pulls/${pr.number}`).then(d=>d.head?.sha).catch(()=>null);
+      if(sha){
+        const runs = await ghFetch(`/repos/${rf}/commits/${sha}/check-runs?per_page=10`).catch(()=>({check_runs:[]}));
+        (runs.check_runs||[]).forEach(r => {
+          if(!r.completed_at) return;
+          const type = (r.conclusion==='failure'||r.conclusion==='timed_out') ? 'failed'
+                     : r.conclusion==='success' ? 'passed' : null;
+          if(type) activities.push({
+            id: `check-${pr.number}-${r.id}`,
+            type, prTitle:pr.title, prUrl:pr.url,
+            actor: r.name || 'CI',
+            ts: r.completed_at
+          });
+        });
+      }
+    } catch(e){}
+  }));
+
+  activities.sort((a,b) => new Date(b.ts) - new Date(a.ts));
+  const seen = new Set();
+  return activities.filter(a => { if(seen.has(a.id)) return false; seen.add(a.id); return true; }).slice(0, 30);
+}
+
+let notifAllActivities = [];
+let notifKbIdx         = -1;
+
+function renderNotifPanel(){
+  const list = document.getElementById('notif-list');
+  if(!notifAllActivities.length){
+    notifKbIdx = -1;
+    list.innerHTML = `<div class="notif-empty">${activeLogin ? 'No recent activity found.' : 'Select an engineer to load notifications.'}</div>`;
+    return;
+  }
+  let html = '';
+  notifAllActivities.forEach((n, i) => {
+    const meta   = notifMeta(n.type);
+    const unseen = !notifSeenIds.has(n.id) ? ' unseen' : '';
+    const actor  = n.actor ? `<span style="font-weight:500;color:var(--text2)">${esc(n.actor)}</span> · ` : '';
+    if(i > 0) html += '<div class="notif-divider"></div>';
+    html += `<a class="notif-item${unseen}" href="${n.prUrl}" target="_blank" rel="noopener" data-notif-idx="${i}" data-url="${n.prUrl}">
+      <div class="notif-icon ${meta.cls}"><i class="ti ${meta.icon}"></i></div>
+      <div class="notif-body">
+        <div class="notif-event">${meta.label}</div>
+        <div class="notif-pr">${actor}${esc(n.prTitle)}</div>
+      </div>
+      <div class="notif-time">${timeAgo(n.ts)}</div>
+    </a>`;
+  });
+  list.innerHTML = html;
+  applyNotifKbHighlight();
+}
+
+function applyNotifKbHighlight(){
+  const items = document.querySelectorAll('#notif-list .notif-item');
+  items.forEach((el, i) => {
+    el.classList.toggle('notif-kb-focus', i === notifKbIdx);
+    if(i === notifKbIdx) el.scrollIntoView({ block:'nearest' });
+  });
+}
+
+function updateNotifTs(){
+  const el = document.getElementById('notif-ts');
+  if(el) el.textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+
+async function refreshNotifs(manual=true, isInitial=false){
+  if(!activeLogin || !patToken) return;
+  const btn = document.getElementById('notif-refresh-btn');
+  if(btn) btn.classList.add('spinning');
+  try{
+    const prevIds = new Set(notifAllActivities.map(n => n.id));
+    const items   = await fetchNotificationsForEngineer(activeLogin);
+    const hasNew  = !isInitial && items.some(n => !prevIds.has(n.id));
+
+    notifAllActivities = items;
+    notifItems = items;
+    updateNotifBadge();
+    updateNotifTs();
+
+    if(document.getElementById('notif-panel').classList.contains('open')){
+      markAllSeen();
+      renderNotifPanel();
+    }
+
+    // Only refresh dashboard on background poll when genuinely new activity arrives
+    if(hasNew && !manual){
+      fetchPRs(activeLogin);
+    }
+  }catch(e){}
+  if(btn) btn.classList.remove('spinning');
+}
+
+function startNotifPoll(login){
+  if(notifPollTimer) clearInterval(notifPollTimer);
+  refreshNotifs(false, true); // true = initial fetch, skip dashboard refresh
+  notifPollTimer = setInterval(()=>refreshNotifs(false, false), NOTIF_POLL_MS);
+}
+
+function clearFilters(){
+  activeFilter=null;
+  activeRepo=null;
+  localStorage.removeItem('prwatch_pinned_repo');
+  updateRepoBtn(null);
+  renderRepoList('');
+  renderDashboard(lastPRs);
+}
+
+// ── SLACK MESSAGE GENERATOR ──
+function generateSlackMsg(){
+  if(!lastPRs.length || !activeLogin) return '';
+  const eng  = engineers.find(e=>e.login===activeLogin);
+  const firstName = eng ? eng.name.split(' ')[0] : activeLogin;
+  const filtered = activeRepo ? lastPRs.filter(p=>p.repo===activeRepo) : lastPRs;
+
+  // Determine which PRs to include based on active filter
+  let prs = [];
+  const attention = filtered.filter(p=>!p.draft&&(p.wdAge>=4||p.reviewers.length===0));
+  const stalest   = filtered.reduce((m,p)=>p.wdAge>m?p.wdAge:m,0);
+  const stalestPR = filtered.find(p=>p.wdAge===stalest);
+  if(activeFilter==='all')        prs = filtered.filter(p=>!p.draft);
+  else if(activeFilter==='noreviewer') prs = filtered.filter(p=>!p.draft&&p.reviewers.length===0);
+  else if(activeFilter==='oldest')    prs = stalestPR ? [stalestPR] : [];
+  else                                 prs = attention; // default: needs attention
+
+  if(!prs.length) return '';
+
+  const flagNote = pr => {
+    const parts = [];
+    if(pr.wdAge >= 1) parts.push(`Open for ${pr.wdAge} weekday${pr.wdAge===1?'':'s'}`);
+    if(!pr.reviewers.length && !pr.draft) parts.push('No reviewer assigned');
+    return parts.join(' · ');
+  };
+
+  const lines = [];
+  lines.push(`Hi ${firstName},`);
+  lines.push('');
+  lines.push('I wanted to flag a few open pull requests that require your attention. Please review and action the following at your earliest convenience.');
+  lines.push('');
+  prs.forEach((pr, i) => {
+    const note = flagNote(pr);
+    const parts = [`${i+1}. ${pr.title}`, pr.url];
+    if(note) parts.push(note);
+    lines.push(parts.join(' - '));
+  });
+  lines.push('');
+  lines.push('Please ensure these PRs are progressed, reviewed, or merged. If there are any blockers, do reach out so we can resolve them promptly.');
+  return lines.join('\n');
+}
+
+function copySlackMsg(){
+  const msg = generateSlackMsg();
+  const btn = document.getElementById('copy-msg-btn');
+  if(!msg){
+    btn.style.color='var(--red)';
+    btn.innerHTML='<i class="ti ti-alert-circle" style="font-size:14px;"></i> No data';
+    setTimeout(()=>{ btn.style.color=''; btn.innerHTML='<i class="ti ti-clipboard" style="font-size:14px;"></i> Copy Message'; }, 2000);
+    return;
+  }
+  navigator.clipboard.writeText(msg).then(()=>{
+    btn.style.color='var(--green)';
+    btn.innerHTML='<i class="ti ti-check" style="font-size:14px;"></i> Copied!';
+    setTimeout(()=>{ btn.style.color=''; btn.innerHTML='<i class="ti ti-clipboard" style="font-size:14px;"></i> Copy Message'; }, 2000);
+  });
+}
+
+function renderCard(pr,type){
+  const lc = type==='attention' ? (pr.wdAge>=4?'lred':'lamber')
+           : type==='review'   ? 'lgreen'
+           : type==='merge'    ? 'lgreen'
+           : 'lgray';
+
+  // Badges — right side of title row
+  const approvedBadge = type==='merge'
+    ? `<span class="count-pill pill-green" style="display:inline-flex;align-items:center;gap:3px;"><i class="ti ti-circle-check" style="font-size:10px"></i> Approved</span>` : '';
+  const ageBadge = pr.wdAge>=14 ? `<span class="count-pill pill-red">${pr.wdAge}wd stale</span>`
+                 : pr.wdAge>=4  ? `<span class="count-pill pill-amber">${pr.wdAge}wd open</span>`
+                 :                `<span class="count-pill pill-green">${pr.wdAge}wd open</span>`;
+  const noRevBadge = !pr.draft && pr.reviewers.length===0 && type!=='merge'
+    ? `<span class="count-pill pill-red">No reviewer</span>` : '';
+  const draftBadge  = pr.draft ? `<span class="count-pill pill-blue">Draft</span>` : '';
+  const repoBadge   = `<span class="count-pill pill-gray">${esc(pr.repo)}</span>`;
+
+  // Meta row — Bootstrap style: date · comments · reviewers · clickup
+  const date      = new Date(pr.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  const sep       = `<span class="pr-meta-sep">·</span>`;
+  const revChips  = pr.reviewers.map(r=>`<span class="reviewer-chip"><i class="ti ti-user"></i>${esc(r)}</span>`).join('');
+  const cuLinks   = pr.cuLinks.map(t=>`<a href="${t.url}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i>${esc(t.label)}</a>`).join('');
+
+  const metaParts = [
+    `<span><i class="ti ti-calendar"></i>${date}</span>`,
+    `<span><i class="ti ti-message"></i>${pr.comments} comment${pr.comments!==1?'s':''}</span>`,
+  ];
+  if(revChips)  metaParts.push(revChips);
+  if(cuLinks)   metaParts.push(cuLinks);
+  const metaRow = metaParts.join(sep);
+
+  return `<div class="pr-card ${lc}">
+    <div class="pr-top">
+      <div class="pr-title"><a href="${pr.url}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a></div>
+      <div class="pr-badges">${approvedBadge}${ageBadge}${noRevBadge}${draftBadge}${repoBadge}</div>
+    </div>
+    <div class="pr-meta">${metaRow}</div>
+  </div>`;
+}
+
+function ini(n){ return n.split(/\s+/).map(p=>p[0]||'').join('').toUpperCase().slice(0,2)||'??'; }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function toggleDocs(){
+  const overlay = document.getElementById('docs-overlay');
+  const isOpen  = overlay.style.display === 'flex';
+  if(isOpen){
+    overlay.style.display = 'none';
+  } else {
+    buildDocs();
+    overlay.style.display = 'flex';
+  }
+}
+
+// Close About page with Backspace or Delete key
+document.addEventListener('keydown', e => {
+  const overlay = document.getElementById('docs-overlay');
+  if(overlay && overlay.style.display === 'flex'){
+    if(e.key === 'Backspace' || e.key === 'Delete'){
+      const tag = document.activeElement?.tagName;
+      if(tag !== 'INPUT' && tag !== 'TEXTAREA'){
+        e.preventDefault();
+        toggleDocs();
+      }
+    }
+  }
+});
+</script>
+<!-- ── SHORTCUTS PANEL ── -->
+<div id="shortcuts-panel" style="display:none;position:fixed;bottom:62px;right:24px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow);width:320px;z-index:500;overflow:hidden;">
+  <div style="padding:12px 16px 10px;border-bottom:1px solid var(--border2);display:flex;align-items:center;justify-content:space-between;">
+    <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px;"><i class="ti ti-keyboard"></i> Keyboard Shortcuts</div>
+    <button onclick="closeShortcutsPanel()" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:15px;padding:2px;line-height:1;"><i class="ti ti-x"></i></button>
+  </div>
+  <div style="padding:10px 16px 14px;">
+    <div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Navigation</div>
+    <div class="sc-row"><span class="sc-key">E</span><span class="sc-desc">Open Engineer dropdown</span></div>
+    <div class="sc-row"><span class="sc-key">R</span><span class="sc-desc">Open Repository filter</span></div>
+    <div class="sc-row"><span class="sc-key">N</span><span class="sc-desc">Open / close Notifications</span></div>
+    <div class="sc-row"><span class="sc-key">Esc</span><span class="sc-desc">Close panel / clear filters</span></div>
+    <div class="sc-row"><span class="sc-key">⌘ /</span><span class="sc-desc">Show / hide shortcuts</span></div>
+    <div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin:12px 0 8px;">Filter PRs</div>
+    <div class="sc-row"><span class="sc-key">1</span><span class="sc-desc">All Open PRs</span></div>
+    <div class="sc-row"><span class="sc-key">2</span><span class="sc-desc">Needs Attention</span></div>
+    <div class="sc-row"><span class="sc-key">3</span><span class="sc-desc">No Reviewer</span></div>
+    <div class="sc-row"><span class="sc-key">4</span><span class="sc-desc">Oldest PR</span></div>
+    <div class="sc-row"><span class="sc-key">5</span><span class="sc-desc">Stale Drafts</span></div>
+    <div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin:12px 0 8px;">PR List</div>
+    <div class="sc-row"><span class="sc-key">↑ ↓</span><span class="sc-desc">Move focus between PRs</span></div>
+    <div class="sc-row"><span class="sc-key">Enter</span><span class="sc-desc">Open focused PR in new tab</span></div>
+    <div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin:12px 0 8px;">Dropdowns</div>
+    <div class="sc-row"><span class="sc-key">↑ ↓</span><span class="sc-desc">Navigate list items</span></div>
+    <div class="sc-row"><span class="sc-key">Enter</span><span class="sc-desc">Select highlighted item</span></div>
+    <div class="sc-row"><span class="sc-key">Esc</span><span class="sc-desc">Close dropdown</span></div>
+  </div>
+</div>
+
+<!-- ── FOOTER ── -->
+<footer style="background:var(--bg2);border-top:1px solid var(--border);height:54px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text3);font-family:'JetBrains Mono',monospace;letter-spacing:0.02em;flex-shrink:0;position:relative;box-shadow:0 -2px 8px rgba(0,0,0,.06);">
+  pr-dashboard v1.0 &nbsp;·&nbsp; by&nbsp;<a href="http://github.com/rishiip" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;text-underline-offset:2px;">Rishi Pithadiya</a> &nbsp;·&nbsp; Vibe Coded
+  <span id="footer-fetched-ts" style="display:none;position:absolute;left:20px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text3);font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:5px;">
+    <i class="ti ti-clock" style="font-size:12px;"></i>
+  </span>
+  <div style="position:absolute;right:20px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;">
+    <button onclick="toggleDocs()" title="About &amp; Features" class="footer-btn" style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:6px 12px;cursor:pointer;color:var(--text2);font-size:12px;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:6px;transition:border-color .15s,color .15s,background .15s;font-weight:500;">
+      <i class="ti ti-info-circle" style="font-size:14px;"></i> About
+    </button>
+    <button onclick="copySlackMsg()" id="copy-msg-btn" title="Copy Slack message for active engineer" class="footer-btn" style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:6px 12px;cursor:pointer;color:var(--text2);font-size:12px;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:6px;transition:border-color .15s,color .15s,background .15s;font-weight:500;">
+      <i class="ti ti-clipboard" style="font-size:14px;"></i> Copy Message
+    </button>
+    <button onclick="toggleShortcutsPanel()" title="Keyboard shortcuts" class="footer-btn" style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:6px 12px;cursor:pointer;color:var(--text2);font-size:12px;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:6px;transition:border-color .15s,color .15s,background .15s;font-weight:500;">
+      <i class="ti ti-keyboard" style="font-size:14px;"></i> Shortcuts
+    </button>
+  </div>
+</footer>
+
+<!-- ── DOCS OVERLAY ── -->
+<div id="docs-overlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:600;flex-direction:column;overflow:hidden;">
+
+  <!-- docs topbar -->
+  <div style="background:var(--bg2);border-bottom:1px solid var(--border);height:54px;display:flex;align-items:center;padding:0 24px;gap:12px;flex-shrink:0;box-shadow:var(--shadow);">
+    <button onclick="toggleDocs()" style="display:flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:6px 12px;cursor:pointer;color:var(--text2);font-size:13px;font-family:'Inter',sans-serif;transition:border-color .15s,color .15s;">
+      <i class="ti ti-arrow-left" style="font-size:14px;"></i> Back to Dashboard
+    </button>
+    <span style="font-size:15px;font-weight:600;color:var(--text);">About PR Dashboard</span>
+  </div>
+
+  <!-- docs content -->
+  <div style="flex:1;overflow-y:auto;padding:28px 24px 0;">
+    <div style="max-width:720px;margin:0 auto;font-family:'Inter',sans-serif;color:var(--text);">
+
+      <p style="font-size:14px;color:var(--text2);margin-bottom:24px;line-height:1.7;">A standalone, single-file dashboard that gives any engineer or engineering lead real-time visibility into open pull requests — built entirely on GitHub's public API with no backend required. Use it to track your own PRs or review your team's activity.</p>
+
+      <!-- accordion sections -->
+      <div id="docs-accordion" style="display:flex;flex-direction:column;gap:8px;margin-bottom:28px;"></div>
+
+    </div>
+  </div>
+
+  <!-- docs footer -->
+  <div style="background:var(--bg2);border-top:1px solid var(--border);height:54px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text3);font-family:'JetBrains Mono',monospace;letter-spacing:.02em;flex-shrink:0;">
+    pr-dashboard v1.0 &nbsp;·&nbsp; by&nbsp;<a href="http://github.com/rishiip" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;text-underline-offset:2px;">Rishi Pithadiya</a> &nbsp;·&nbsp; Vibe Coded
+  </div>
+</div>
+
+<style>
+.doc-item { display:flex; align-items:flex-start; gap:12px; padding:10px 0; }
+.doc-item + .doc-item { border-top:1px solid var(--border2); }
+.doc-icon { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; margin-top:2px; }
+.doc-item strong { font-size:14px; font-weight:500; color:var(--text); display:block; margin-bottom:3px; }
+.doc-item p { font-size:13px; color:var(--text2); margin:0; line-height:1.6; }
+.doc-item code { font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--bg3); padding:1px 5px; border-radius:3px; }
+.doc-item ol { font-size:13px; color:var(--text2); margin:6px 0 0 18px; line-height:1.8; }
+.acc-section { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-lg); overflow:hidden; }
+.acc-header { display:flex; align-items:center; gap:10px; padding:14px 16px; cursor:pointer; user-select:none; transition:background .15s; }
+.acc-header:hover { background:var(--bg3); }
+.acc-icon { width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+.acc-title { font-size:14px; font-weight:500; color:var(--text); flex:1; }
+.acc-sub { font-size:12px; color:var(--text3); }
+.acc-chev { font-size:14px; color:var(--text3); transition:transform .28s ease; flex-shrink:0; }
+.acc-section.open .acc-chev { transform:rotate(180deg); }
+.acc-body { display:grid; grid-template-rows:0fr; transition:grid-template-rows .28s ease; }
+.acc-section.open .acc-body { grid-template-rows:1fr; border-top:1px solid var(--border2); }
+.acc-body-inner { overflow:hidden; }
+.acc-body-inner-pad { padding:0 16px 14px; }
+.sc-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+.sc-row { display:flex; align-items:center; gap:8px; padding:5px 0; }
+.sc-key { font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--bg3); border:1px solid var(--border); border-radius:4px; padding:2px 8px; color:var(--text2); white-space:nowrap; text-align:center; min-width:40px; flex-shrink:0; }
+.sc-desc { font-size:12px; color:var(--text2); }
+</style>
+
+<script>
+(function(){
+  const SECTIONS = [
+    {
+      icon:'ti-rocket', iconBg:'var(--blue-bg)', iconColor:'var(--blue)',
+      title:'Getting Started', sub:'Token · Engineers · Repos',
+      items:[
+        { icon:'ti-key', iconBg:'var(--blue-bg)', iconColor:'var(--blue)', title:'GitHub Personal Access Token',
+          desc:'Your token is stored in browser localStorage and sent only to GitHub\'s API — never to any third party.',
+          list:['Go to github.com → Settings → Developer settings → Personal access tokens → Tokens (classic)','Click Generate new token (classic)','Name it pr-dashboard, set expiry (90 days recommended)','Check repo and read:org scopes only','Click Generate token, copy it, then paste it in the Settings panel (gear icon)']},
+        { icon:'ti-users', iconBg:'var(--green-bg)', iconColor:'var(--green)', title:'Adding Engineers',
+          bullets:[
+            'Open the Engineer dropdown and use the Add engineer field at the bottom',
+            'Enter a GitHub username or paste a full github.com/username URL',
+            'The dashboard auto-resolves the handle, fetches the avatar, and saves them to your browser',
+            'Engineers persist across sessions — no need to re-add them',
+            'Remove any engineer by clicking the ✕ on their entry in the dropdown',
+          ]},
+        { icon:'ti-git-branch', iconBg:'var(--amber-bg)', iconColor:'var(--amber)', title:'Repository Filter',
+          bullets:[
+            'After loading PRs, the Repository dropdown auto-populates with repos that have open PRs',
+            'Select one to scope the entire dashboard — metrics, sections, and Slack message all respect it',
+            'Your last selected repo is saved and auto-restored when switching engineers',
+            'If the new engineer has no PRs in that repo, it resets gracefully to All Repositories',
+            'Hit the Clear button in the filter banner to remove the repo scope anytime',
+          ]},
+      ]
+    },
+    {
+      icon:'ti-layout-grid', iconBg:'var(--blue-bg)', iconColor:'var(--blue)',
+      title:'Summary Strip', sub:'5 metrics · Click to filter',
+      impact:'At a glance, you can tell if an engineer\'s PRs are healthy or piling up — before even reading a single title. Click any cell to filter the entire dashboard to just that signal.',
+      items:[
+        { icon:'ti-git-pull-request', iconBg:'var(--blue-bg)', iconColor:'var(--blue)', title:'All Open PRs', desc:'Total count of all non-draft open PRs. Click to see everything unfiltered.'},
+        { icon:'ti-alert-triangle', iconBg:'var(--red-bg)', iconColor:'var(--red)', title:'Needs Attention', desc:'PRs open 4+ weekdays or with no reviewer assigned. The most important signal — these are at risk of going stale or getting blocked indefinitely.'},
+        { icon:'ti-user-x', iconBg:'var(--amber-bg)', iconColor:'var(--amber)', title:'No Reviewer', desc:'Non-draft PRs with zero reviewers assigned. A PR with no reviewer has no path to merge — it\'s effectively parked.'},
+        { icon:'ti-clock', iconBg:'var(--amber-bg)', iconColor:'var(--amber)', title:'Oldest PR', desc:'Weekday age of the stalest open PR. A high number here often signals a forgotten or perpetually deprioritised PR.'},
+        { icon:'ti-file-pencil', iconBg:'var(--amber-bg)', iconColor:'var(--amber)', title:'Stale Drafts', desc:'Draft PRs open 7+ weekdays. Drafts are invisible to all other metrics — this is the only signal that surfaces them before they become a permanent backlog.'},
+      ]
+    },
+    {
+      icon:'ti-list', iconBg:'var(--green-bg)', iconColor:'var(--green)',
+      title:'PR Sections', sub:'Ready to Merge · Attention · In Review · Drafts',
+      impact:'Each section gives a different view of where work is in the pipeline — from code that\'s done and waiting to be merged, down to drafts that haven\'t been touched in weeks.',
+      items:[
+        { icon:'ti-git-merge', iconBg:'var(--green-bg)', iconColor:'var(--green)', title:'Ready to Merge',
+          desc:'PRs where at least one reviewer has approved and nobody has outstanding change requests.',
+          bullets:['Only shown when no filter is active','These PRs are done — the engineer just needs to hit merge','The most immediately actionable section']},
+        { icon:'ti-alert-triangle', iconBg:'var(--red-bg)', iconColor:'var(--red)', title:'Needs Attention',
+          desc:'Stale PRs (open 4+ weekdays) or PRs with no reviewer.',
+          bullets:['Red left border signals urgency','A PR can appear here either because it\'s old or because nobody is reviewing it','Most likely source of engineering bottlenecks']},
+        { icon:'ti-circle-check', iconBg:'var(--green-bg)', iconColor:'var(--green)', title:'In Review',
+          desc:'Non-draft PRs open fewer than 4 weekdays with at least one reviewer assigned.',
+          bullets:['Green left border — actively progressing','These are on track and don\'t need immediate action','Watch for these crossing into Needs Attention over time']},
+        { icon:'ti-file-pencil', iconBg:'var(--bg3)', iconColor:'var(--text2)', title:'Drafts',
+          desc:'All draft PRs. Gray left border.',
+          bullets:['Excluded from all other metrics and filters by default','When the Stale Drafts filter is active, only shows drafts open 7+ weekdays','Worth reviewing periodically — drafts sometimes get forgotten mid-implementation']},
+      ]
+    },
+    {
+      icon:'ti-bell', iconBg:'var(--red-bg)', iconColor:'var(--red)',
+      title:'Notifications', sub:'Auto-refresh every 5 minutes',
+      items:[
+        { icon:'ti-bell', iconBg:'var(--blue-bg)', iconColor:'var(--blue)', title:'Activity Feed',
+          desc:'The bell icon in the topbar shows a pulsing red dot when there is new activity.',
+          bullets:[
+            'Click to open the panel showing the last 30 activities across all open PRs',
+            'Covers reviews (approved, changes requested, commented), CI results (passed/failed), and PR state changes (merged, closed)',
+            'Each notification is clickable — opens the PR directly in a new tab',
+            'Unseen items are highlighted in amber; opening the panel marks all as read',
+          ]},
+        { icon:'ti-refresh', iconBg:'var(--bg3)', iconColor:'var(--text2)', title:'Auto-refresh',
+          bullets:[
+            'Notifications are fetched immediately when you select an engineer',
+            'Re-checked every 5 minutes in the background automatically',
+            'If new activity is detected on a background poll, the PR dashboard also refreshes',
+            'Click the refresh icon in the panel header to force an immediate check',
+            'Switching engineers clears old notifications immediately — no stale data shown',
+          ]},
+      ]
+    },
+    {
+      icon:'ti-tools', iconBg:'var(--bg3)', iconColor:'var(--text2)',
+      title:'Tools', sub:'Copy Message · Theme · Settings',
+      items:[
+        { icon:'ti-clipboard', iconBg:'var(--blue-bg)', iconColor:'var(--blue)', title:'Copy Slack Message',
+          bullets:[
+            'Generates a formal plain-text message ready to paste into Slack',
+            'Defaults to Needs Attention PRs when no filter is active',
+            'Respects the active filter — if you filter to No Reviewer, the message covers those PRs',
+            'Each PR listed as: title - URL - status note',
+            'No Slack markdown — works in any chat without formatting artifacts',
+          ]},
+        { icon:'ti-moon', iconBg:'var(--bg3)', iconColor:'var(--text2)', title:'Light / Dark Mode', desc:'Toggle using the moon/sun icon in the topbar. Your preference persists across sessions.'},
+        { icon:'ti-settings', iconBg:'var(--bg3)', iconColor:'var(--text2)', title:'Settings', desc:'Add or update your GitHub token via the gear icon. Shows token validity status and links to GitHub token settings with step-by-step instructions.'},
+        { icon:'ti-layout-navbar', iconBg:'var(--bg3)', iconColor:'var(--text2)', title:'Sticky Bar', desc:'Scroll down past the selectors and summary strip — a compact bar appears below the header with the engineer, repo, and all 5 filters in one row. Everything stays clickable no matter how far down the PR list you scroll.'},
+      ]
+    },
+    {
+      icon:'ti-keyboard', iconBg:'var(--bg3)', iconColor:'var(--text2)',
+      title:'Keyboard Shortcuts', sub:'Press ⌘ / to show the shortcuts panel',
+      shortcuts:[
+        ['E','Open Engineer dropdown'],['R','Open Repository filter'],['N','Open / close Notifications'],
+        ['1','All Open PRs'],['2','Needs Attention'],['3','No Reviewer'],['4','Oldest PR'],['5','Stale Drafts'],
+        ['↑ ↓','Navigate PR cards'],['Enter','Open focused PR'],['Esc','Close panel / clear filters'],['⌘ /','Show shortcuts panel'],
+      ]
+    },
+    {
+      icon:'ti-sparkles', iconBg:'var(--blue-bg)', iconColor:'var(--blue)',
+      title:'Smart Behaviours', sub:'Timezone · Rate limits · Persistence',
+      items:[
+        { icon:'ti-clock', iconBg:'var(--bg3)', iconColor:'var(--text2)', title:'Timezone-aware age', desc:'All weekday age calculations use your local timezone, not UTC. A PR opened late Monday night UTC shows correctly as Tuesday in IST — no off-by-one surprises.'},
+        { icon:'ti-alert-triangle', iconBg:'var(--amber-bg)', iconColor:'var(--amber)', title:'30 PR cap warning', desc:"GitHub's search API returns a maximum of 30 results per page. If an engineer has exactly 30 open PRs, a warning banner appears below the summary strip — there may be additional PRs not shown."},
+        { icon:'ti-lock', iconBg:'var(--red-bg)', iconColor:'var(--red)', title:'Token expiry detection', desc:'If your token expires or is revoked, a clear prompt replaces the dashboard with a button to open Settings directly — not a generic error message that leaves you guessing.'},
+        { icon:'ti-device-floppy', iconBg:'var(--blue-bg)', iconColor:'var(--blue)', title:'Persistent state',
+          bullets:[
+            'Token, theme, engineer list, avatars — all saved in localStorage',
+            'Last selected engineer restored automatically on next visit',
+            'Pinned repo filter remembered across engineer switches',
+            'Nothing is sent to any server — 100% client-side',
+          ]},
+      ]
+    },
+  ];
+
+  // Privacy note appended after accordion
+  function buildPrivacyNote(){
+    const container = document.getElementById('docs-accordion').parentElement;
+    const note = document.createElement('div');
+    note.style.cssText = 'background:var(--green-bg);border:1px solid var(--green-border);border-radius:var(--radius-lg);padding:16px 20px;margin-top:4px;display:flex;gap:14px;align-items:flex-start;';
+    note.innerHTML = `
+      <div style="width:36px;height:36px;border-radius:10px;background:var(--green-bg);color:var(--green);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;border:1px solid var(--green-border);"><i class="ti ti-shield-check"></i></div>
+      <div>
+        <div style="font-size:14px;font-weight:500;color:var(--green);margin-bottom:6px;">Your data never leaves your browser</div>
+        <p style="font-size:13px;color:var(--text2);margin:0;line-height:1.7;">This dashboard has no backend, no database, and no analytics. Everything — your GitHub token, your engineer list, your settings — lives exclusively in your browser's <code style="font-family:'JetBrains Mono',monospace;font-size:11px;background:var(--bg3);padding:1px 5px;border-radius:3px;">localStorage</code>. The only network requests this app makes are directly to <strong>api.github.com</strong>. Nothing is collected, tracked, or stored on any server anywhere.</p>
+      </div>`;
+    container.insertBefore(note, container.querySelector('#docs-accordion').nextSibling);
+  }
+
+  function buildDocs(){
+    const acc = document.getElementById('docs-accordion');
+    if(!acc || acc.children.length > 0) return;
+    SECTIONS.forEach((s, si) => {
+      const sec = document.createElement('div');
+      sec.className = 'acc-section';
+      sec.id = 'acc-'+si;
+
+      // header
+      const hdr = document.createElement('div');
+      hdr.className = 'acc-header';
+      hdr.onclick = () => toggleAcc(si);
+      hdr.innerHTML = `
+        <div class="acc-icon" style="background:${s.iconBg};color:${s.iconColor};"><i class="ti ${s.icon}"></i></div>
+        <div style="flex:1;min-width:0;">
+          <div class="acc-title">${s.title}</div>
+          <div class="acc-sub">${s.sub}</div>
+        </div>
+        <i class="ti ti-chevron-down acc-chev"></i>`;
+      sec.appendChild(hdr);
+
+      // body — wrapped in two divs for grid-template-rows animation
+      const body = document.createElement('div');
+      body.className = 'acc-body';
+      const inner = document.createElement('div');
+      inner.className = 'acc-body-inner';
+      const pad = document.createElement('div');
+      pad.className = 'acc-body-inner-pad';
+      inner.appendChild(pad);
+      body.appendChild(inner);
+
+      if(s.shortcuts){
+        const grid = document.createElement('div');
+        grid.className = 'sc-grid';
+        s.shortcuts.forEach(([k,d]) => {
+          const row = document.createElement('div');
+          row.className = 'sc-row';
+          row.innerHTML = `<span class="sc-key">${k}</span><span class="sc-desc">${d}</span>`;
+          grid.appendChild(row);
+        });
+        pad.appendChild(grid);
+      }
+
+      if(s.items){
+        if(s.impact){
+          const imp = document.createElement('p');
+          imp.style.cssText = 'font-size:13px;color:var(--blue);background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:var(--radius);padding:8px 12px;margin:10px 0 4px;line-height:1.6;';
+          imp.innerHTML = '<i class="ti ti-bulb" style="font-size:12px;vertical-align:-1px;margin-right:5px;"></i>' + s.impact;
+          pad.appendChild(imp);
+        }
+        s.items.forEach(item => {
+          const div = document.createElement('div');
+          div.className = 'doc-item';
+          let inner2 = `<div class="doc-icon" style="background:${item.iconBg};color:${item.iconColor};"><i class="ti ${item.icon}"></i></div><div style="min-width:0;flex:1;"><strong>${item.title}</strong>`;
+          if(item.desc) inner2 += `<p>${item.desc}</p>`;
+          if(item.bullets){
+            inner2 += `<ul style="margin:5px 0 0 16px;padding:0;font-size:13px;color:var(--text2);line-height:1.8;">${item.bullets.map(b=>`<li>${b}</li>`).join('')}</ul>`;
+          }
+          if(item.list){
+            inner2 += `<ol style="margin:6px 0 0 16px;padding:0;font-size:13px;color:var(--text2);line-height:1.8;">${item.list.map(l=>`<li>${l}</li>`).join('')}</ol>`;
+          }
+          inner2 += `</div>`;
+          div.innerHTML = inner2;
+          pad.appendChild(div);
+        });
+      }
+
+      sec.appendChild(body);
+      acc.appendChild(sec);
+    });
+    buildPrivacyNote();
+  }
+
+  function toggleAcc(idx){
+    const total = document.querySelectorAll('.acc-section').length;
+    for(let i = 0; i < total; i++){
+      if(i !== idx){
+        const other = document.getElementById('acc-'+i);
+        if(other) other.classList.remove('open');
+      }
+    }
+    const sec = document.getElementById('acc-'+idx);
+    if(sec) sec.classList.toggle('open');
+  }
+
+  window.buildDocs = buildDocs;
+})();
+</script>
+
+</body>
+</html>
