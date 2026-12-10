@@ -48,6 +48,7 @@ Open the Engineer dropdown → use the **Add engineer** field at the bottom → 
 | **Notifications** | Last 30 activities per engineer — reviews, CI results, merges. Auto-polls every 5 minutes. |
 | **Slack Message** | Generates a formal plain-text Slack message for the active engineer based on the current filter. |
 | **Sticky Bar** | Compact filter bar that appears when you scroll down — all controls remain accessible. |
+| **Include Assigned PRs** | Opt-in setting (gear icon) that also shows open PRs the engineer is assigned to but didn't author. Marked with an **Assigned** badge. Off by default. |
 | **Repo Filter** | Scope the dashboard to a single repository. Last selection is remembered across engineer switches. |
 | **Dark / Light mode** | Theme toggle in the topbar. Preference persists in localStorage. |
 | **Keyboard shortcuts** | Full keyboard navigation — press `⌘ /` to see all shortcuts. |
