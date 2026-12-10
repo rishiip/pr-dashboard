@@ -215,6 +215,9 @@ body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; 
 .sp-status.ok { background:var(--green-bg); color:var(--green); border:1px solid var(--green-border); }
 .sp-status.warn { background:var(--red-bg); color:var(--red); border:1px solid var(--red-border); }
 .sp-divider { height:1px; background:var(--border2); margin:14px 0; }
+.sp-toggle-row { display:flex; align-items:flex-start; gap:8px; font-size:12px; color:var(--text2); cursor:pointer; line-height:1.5; }
+.sp-toggle-row input { margin-top:2px; accent-color:var(--amber); cursor:pointer; }
+.sp-toggle-hint { display:block; color:var(--text3); }
 .sp-instructions { font-size:12px; color:var(--text3); line-height:1.7; }
 .sp-instructions strong { color:var(--text2); }
 .sp-instructions a { color:var(--blue); text-decoration:none; }
@@ -509,6 +512,14 @@ body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; 
             <button class="sp-save-btn" onclick="saveToken()">Save</button>
           </div>
           <div class="sp-divider"></div>
+          <div class="sp-label"><i class="ti ti-filter"></i> PR scope</div>
+          <label class="sp-toggle-row">
+            <input type="checkbox" id="sp-include-assigned" onchange="toggleIncludeAssigned(this.checked)"/>
+            <span>Also show PRs the engineer is assigned to
+              <span class="sp-toggle-hint">Off by default. Adds open PRs where they are an assignee but not the author.</span>
+            </span>
+          </label>
+          <div class="sp-divider"></div>
           <div class="sp-instructions">
             <strong>How to generate a token</strong>
             <ol>
@@ -679,6 +690,7 @@ let engineers = (() => {
 let avatarCache   = JSON.parse(localStorage.getItem('prwatch_avatars')   || '{}');
 let patToken      = localStorage.getItem('prwatch_pat') || '';
 let activeLogin   = localStorage.getItem('prwatch_active') || null;
+let includeAssigned = localStorage.getItem('prwatch_include_assigned') === '1';
 let activeRepo    = null;
 let activeFilter  = null;
 let lastPRs       = [];
@@ -921,6 +933,7 @@ function toggleSettings(){
   btn.classList.toggle('active');
   if(opening){
     updateSpStatus();
+    document.getElementById('sp-include-assigned').checked = includeAssigned;
   }
 }
 
@@ -956,6 +969,13 @@ function saveToken(){
   patToken = val;
   localStorage.setItem('prwatch_pat', patToken);
   updateSpStatus();
+  if(activeLogin) fetchPRs(activeLogin);
+}
+
+function toggleIncludeAssigned(on){
+  includeAssigned = on;
+  if(on) localStorage.setItem('prwatch_include_assigned', '1');
+  else localStorage.removeItem('prwatch_include_assigned');
   if(activeLogin) fetchPRs(activeLogin);
 }
 
@@ -1245,9 +1265,14 @@ async function fetchPRs(login){
     if(!avatarCache[login]){
       try{ const u=await ghFetch(`/users/${login}`); if(u.avatar_url){avatarCache[login]=u.avatar_url;localStorage.setItem('prwatch_avatars',JSON.stringify(avatarCache));updateEngBtn(login);renderEngList('');} }catch(e){}
     }
-    const search=await ghFetch(`/search/issues?q=is:pr+is:open+author:${login}&per_page=30`);
-    const items=(search.items||[]);
-    const hitCap = items.length === 30;
+    const [search, assignedSearch] = await Promise.all([
+      ghFetch(`/search/issues?q=is:pr+is:open+author:${login}&per_page=30`),
+      includeAssigned ? ghFetch(`/search/issues?q=is:pr+is:open+assignee:${login}+-author:${login}&per_page=30`) : null,
+    ]);
+    const authoredItems=(search.items||[]);
+    const assignedItems=assignedSearch ? (assignedSearch.items||[]).map(i=>({...i, _assigned:true})) : [];
+    const items=[...authoredItems, ...assignedItems];
+    const hitCap = authoredItems.length === 30 || assignedItems.length === 30;
     if(!items.length){ dash.innerHTML=`<div class="state-box"><i class="ti ti-circle-check"></i><p>No open PRs for ${esc(name)}.</p></div>`; repoList=[]; renderRepoList(''); return; }
     const prs=await Promise.all(items.map(async item=>{
       const repoMatch=item.repository_url.match(/repos\/(.+)$/);
@@ -1274,7 +1299,7 @@ async function fetchPRs(login){
       const body=item.body||'';
       const cuMatches=[...body.matchAll(/https?:\/\/(app\.clickup\.com|pattern\.clickup\.com)\/[^\s\)\]"<]+/g)];
       const cuLinks=[...new Set(cuMatches.map(m=>m[0]))].map(url=>{ const m=url.match(/INT-\d+/); return{url,label:m?m[0]:'ClickUp'}; });
-      return{title:item.title,url:item.html_url,repo,repoFull,number:item.number,created_at:item.created_at,comments:item.comments,reviewers,draft,approved,cuLinks,wdAge:wdSince(item.created_at)};
+      return{title:item.title,url:item.html_url,repo,repoFull,number:item.number,created_at:item.created_at,comments:item.comments,reviewers,draft,approved,cuLinks,wdAge:wdSince(item.created_at),assigned:!!item._assigned,author:item.user?item.user.login:''};
     }));
     lastPRs=prs;
     lastFetchedAt = new Date();
@@ -1694,6 +1719,8 @@ function renderCard(pr,type){
   const noRevBadge = !pr.draft && pr.reviewers.length===0 && type!=='merge'
     ? `<span class="count-pill pill-red">No reviewer</span>` : '';
   const draftBadge  = pr.draft ? `<span class="count-pill pill-blue">Draft</span>` : '';
+  const assignedBadge = pr.assigned
+    ? `<span class="count-pill pill-gray" title="Assigned — authored by ${esc(pr.author)}" style="display:inline-flex;align-items:center;gap:3px;"><i class="ti ti-user-check" style="font-size:10px"></i> Assigned</span>` : '';
   const repoBadge   = `<span class="count-pill pill-gray">${esc(pr.repo)}</span>`;
 
   // Meta row — Bootstrap style: date · comments · reviewers · clickup
@@ -1713,7 +1740,7 @@ function renderCard(pr,type){
   return `<div class="pr-card ${lc}">
     <div class="pr-top">
       <div class="pr-title"><a href="${pr.url}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a></div>
-      <div class="pr-badges">${approvedBadge}${ageBadge}${noRevBadge}${draftBadge}${repoBadge}</div>
+      <div class="pr-badges">${approvedBadge}${ageBadge}${noRevBadge}${draftBadge}${assignedBadge}${repoBadge}</div>
     </div>
     <div class="pr-meta">${metaRow}</div>
   </div>`;
